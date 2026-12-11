@@ -7,20 +7,23 @@ use std::collections::BTreeMap;
 
 use sam_core::intent::Value;
 use sam_core::rank::{Candidate, Kind};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const CORPUS: &str = include_str!("../../../registry/eval/real-use.toml");
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Case {
     pub query: String,
     pub expect: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub args: BTreeMap<String, toml::Value>,
     /// Needs this machine's files: `sam eval` only.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub live: bool,
+    /// Labels from `sam review` only: the query's ID in the miss log.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<u64>,
 }
 
 #[derive(Deserialize)]

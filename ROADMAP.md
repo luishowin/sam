@@ -203,7 +203,9 @@ These must be settled before or during implementation:
 10. **Which Needle generation and slice size; q4 versus q5.**
 11. **The Tier 1 confidence threshold and the escalation rule.**
 12. **Whether Tier 3 may propose calls or only answer questions.**
-13. **Transcript logging for real-use review (default remains metadata-only).**
+13. ~~**Transcript logging for real-use review (default remains metadata-only).**~~ **Settled
+    2026-12-11:** an opt-in local miss log, off by default (`sam review on`). See
+    [docs/next-steps.md](docs/next-steps.md#p1--a-local-miss-log-24-weeks-of-ordinary-use).
 14. **Window extension packaging and the supported GNOME version range.**
 15. **The probe allowlist and the default content-search roots.**
 16. **Whether `window.close` needs a typed confirmation or a single yes.**

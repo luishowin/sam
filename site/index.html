@@ -457,6 +457,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
           <div><code>sam query "text"</code><span>What the panel would list, with scores</span></div>
           <div><code>sam run "text" --dry-run</code><span>What Enter would do, without doing it</span></div>
           <div><code>sam ask "question"</code><span>Answer offline with the local model</span></div>
+          <div><span><code>sam review</code> <code>on</code></span><span>Record misses locally (opt-in), then label them</span></div>
           <div><code>sam doctor</code><span>Versions, sources, window extension, Needle status</span></div>
           <div><code>sam config</code><span>Voice mode, project folders and other settings</span></div>
           <div><code>sam voice setup</code><span>Download the local speech model (once)</span></div>
@@ -561,7 +562,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
       <h3>Next up <span class="muted" style="font-weight:400;font-size:.9rem">· from <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md">docs/next-steps.md</a></span></h3>
       <ol>
         <li><div><b>Fix the triage.</b> <span class="status s-done" style="margin-left:6px">Done</span> <span>Confidently wrong rows, the Needle cold starts and the router's opposite meanings, fixed on 11 December and frozen into <code>sam eval</code>. Voice now loads on demand. The latency gate on mains power remains.</span></div></li>
-        <li><div><b>A local miss log.</b> <span>Opt-in and local only. It records where Sam got it wrong, so there is real data to train on.</span></div></li>
+        <li><div><b>A local miss log.</b> <span class="status s-done" style="margin-left:6px">Built</span> <span>Opt-in and local only: <code>sam review on</code> records each query and what happened, and <code>sam review</code> turns the misses into test cases. Next: 150 labelled misses from ordinary use.</span></div></li>
         <li><div><b>Needle v2.</b> <span>Retrain on the canonical schema with real misses and polarity hard negatives (kill ≠ launch, off ≠ on), and get a confidence score.</span></div></li>
         <li><div><b>Tier 3, answer-only.</b> <span class="status s-done" style="margin-left:6px">First cut</span> <span>“Ask locally” answers general questions offline with a 2B model that loads when asked and never proposes an action. Next: the answer card from the mockups.</span></div></li>
         <li><div><b>The panel from the mockups.</b> <span>Ghost completion, inline maths, an answer card with “Ask Ida”, status chips, and a thinking cube in the bar that shows when a local model is working (done).</span></div></li>

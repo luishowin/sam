@@ -24,6 +24,7 @@ use sam_core::trouble::Trouble;
 use sam_linux::config::Config;
 use sam_linux::executor::Executor;
 use sam_linux::log;
+use sam_linux::misses::{self, Outcome, Recorder};
 use sam_voice::{Event as VoiceEvent, VoiceConfig, VoiceEngine};
 
 use crate::orb::{Orb, OrbState};
@@ -104,6 +105,11 @@ pub struct Panel {
     from_voice: Cell<bool>,
     voice_cancelled: Cell<bool>,
     voice_auto_run: bool,
+    /// The miss log, when `[misses] record` is on.
+    recorder: Option<Recorder>,
+    /// The query being typed, for the miss log.
+    query_log: RefCell<Option<misses::Entry>>,
+    query_started: Cell<Instant>,
 }
 
 impl Panel {
@@ -331,6 +337,9 @@ impl Panel {
             from_voice: Cell::new(false),
             voice_cancelled: Cell::new(false),
             voice_auto_run: config.voice.auto_run,
+            recorder: Recorder::from_config(&config),
+            query_log: RefCell::new(None),
+            query_started: Cell::new(Instant::now()),
         });
 
         if panel.voice_mode == "off" {
@@ -484,6 +493,7 @@ impl Panel {
         if self.window.is_visible() {
             trace!("hidden: {why}");
         }
+        self.flush_log(Some(why));
         self.window.set_visible(false);
         self.stop_listen();
         self.pending_start.set(false);
@@ -683,9 +693,20 @@ impl Panel {
                         reply.markup
                     );
                     panel.show_detail_markup(&question, &markup, &reply.plain, None);
+                    panel.log_with(|entry| entry.outcome = Outcome::Answered);
                     panel.say(FOOTER_IDLE);
                 }
-                Err(error) => panel.say(&format!("Local answer: {error}")),
+                Err(error) => {
+                    panel.log_with(|entry| {
+                        entry.outcome = Outcome::Failed;
+                        entry.ran = Some(misses::Ran {
+                            action: "answer.local".into(),
+                            error: Some(error.clone()),
+                            ..misses::Ran::default()
+                        });
+                    });
+                    panel.say(&format!("Local answer: {error}"));
+                }
             }
         });
     }
@@ -831,6 +852,7 @@ impl Panel {
     // ---- searching ---------------------------------------------------------
 
     fn refresh(self: &Rc<Self>, text: String) {
+        self.note_typed(&text);
         let generation = self.generation.get().wrapping_add(1);
         self.generation.set(generation);
         self.pending.borrow_mut().take();
@@ -976,6 +998,11 @@ impl Panel {
 
     fn render(self: &Rc<Self>, candidates: Vec<Candidate>) {
         let candidates = arrange(candidates, self.definition.borrow().clone());
+        self.log_with(|entry| {
+            if entry.chose.is_none() {
+                entry.show(&candidates);
+            }
+        });
         self.rows.replace(candidates.clone());
         self.clear_rows();
 
@@ -1005,6 +1032,12 @@ impl Panel {
         let Some(candidate) = self.rows.borrow().get(index).cloned() else {
             return;
         };
+        self.log_with(|entry| {
+            if entry.chose.is_none() {
+                entry.show(&self.rows.borrow());
+            }
+            entry.choose(index, &candidate);
+        });
 
         if let Some((pending_index, _)) = self.pending.borrow().as_ref()
             && *pending_index == index
@@ -1019,6 +1052,8 @@ impl Panel {
         // the words, leave the cursor after them and ask. Guessing the value
         // is exactly what the router must not do either.
         if candidate.key.starts_with("ask:") {
+            // Before the text changes: the change writes this query out.
+            self.log_with(|entry| entry.outcome = Outcome::AskedValue);
             let text = self.entry.text().trim_end().to_owned();
             self.entry.set_text(&format!("{text} "));
             self.entry.set_position(-1);
@@ -1050,6 +1085,7 @@ impl Panel {
             self.asking.set(true);
             self.orb.set_state(OrbState::Searching);
             self.say("Asking the local router…");
+            let started = Instant::now();
             glib::spawn_future_local(async move {
                 let sent = gio::spawn_blocking(move || ask.send()).await;
                 panel.asking.set(false);
@@ -1057,10 +1093,30 @@ impl Panel {
                 if panel.generation.get() != generation || !panel.window.is_visible() {
                     return;
                 }
+                let mut router = misses::Router {
+                    ms: started.elapsed().as_millis() as u64,
+                    ..misses::Router::default()
+                };
                 let reply = match sent {
-                    Ok((text, call)) => panel.world.needle_answer(&text, call),
+                    Ok((text, call)) => {
+                        if let Some(call) = &call {
+                            router.proposed = Some(call.name.clone());
+                            router.arguments = call.arguments.clone();
+                        }
+                        panel.world.needle_answer(&text, call)
+                    }
                     Err(_) => NeedleReply::No,
                 };
+                router.reply = match &reply {
+                    NeedleReply::Candidate(model) => {
+                        router.action = Some(model.intent.action.clone());
+                        "candidate"
+                    }
+                    NeedleReply::Clarify(_) => "clarify",
+                    NeedleReply::No => "none",
+                }
+                .into();
+                panel.log_with(|entry| entry.router = Some(router));
                 match reply {
                     NeedleReply::Candidate(model) => panel.decide(index, model),
                     // A question for a question: the local model answers
@@ -1068,7 +1124,10 @@ impl Panel {
                     NeedleReply::Clarify(_) if candidate.key == "answer:local" => {
                         panel.decide(index, candidate);
                     }
-                    NeedleReply::Clarify(slot) => panel.say(&format!("Which {slot}?")),
+                    NeedleReply::Clarify(slot) => {
+                        panel.log_with(|entry| entry.outcome = Outcome::Clarified);
+                        panel.say(&format!("Which {slot}?"));
+                    }
                     NeedleReply::No => {
                         panel.say(FOOTER_IDLE);
                         panel.decide(index, candidate);
@@ -1097,6 +1156,13 @@ impl Panel {
         let validated = match registry.validate(candidate.intent.clone()) {
             Ok(v) => v,
             Err(e) => {
+                self.log_with(|entry| {
+                    entry.outcome = Outcome::Refused;
+                    entry.ran = Some(misses::Ran {
+                        error: Some(e.to_string()),
+                        ..misses::Ran::of(&candidate, origin == Origin::Model)
+                    });
+                });
                 self.say(&format!("{} cannot run: {e}", candidate.intent.action));
                 return;
             }
@@ -1122,6 +1188,7 @@ impl Panel {
                 }
             }
             Decision::Denied(denial) => {
+                self.log_with(|entry| entry.outcome = Outcome::Refused);
                 self.say(&format!("{} is not allowed here", denial.action));
             }
         }
@@ -1140,8 +1207,16 @@ impl Panel {
                     | "color.pick"
                     | "help.show"
                     | "info.copy"
+                    | "clipboard.copy"
                     | "window.list"
             );
+        let logged = misses::Ran::of(&candidate, candidate.key.starts_with("model:"));
+        self.log_with(|entry| {
+            entry.outcome = Outcome::Ran;
+            entry.ran = Some(logged.clone());
+        });
+        // A run that closes the panel is recorded once its result is known.
+        let closing = (!keep_open).then(|| self.query_log.take()).flatten();
         if !keep_open {
             if LAUNCHES.contains(&action.as_str()) {
                 self.hide("launch");
@@ -1169,7 +1244,7 @@ impl Panel {
                 self.footer.set_label("Help copied to the clipboard");
                 return;
             }
-            "info.copy" => {
+            "info.copy" | "clipboard.copy" => {
                 let text = approved.text("text").unwrap_or_default().to_owned();
                 gtk::prelude::WidgetExt::display(&self.window)
                     .clipboard()
@@ -1194,11 +1269,33 @@ impl Panel {
         }
         let ctx = gtk::prelude::WidgetExt::display(&self.window).app_launch_context();
         let result = self.executor.execute_result(approved, ctx.upcast_ref());
-        if !result.succeeded() {
-            let why = result
+        let failure = (!result.succeeded()).then(|| {
+            result
                 .error
                 .clone()
-                .unwrap_or_else(|| "it did not work".into());
+                .unwrap_or_else(|| "it did not work".into())
+        });
+        if let Some(why) = &failure {
+            let fail = |entry: &mut misses::Entry| {
+                entry.outcome = Outcome::Failed;
+                if let Some(ran) = &mut entry.ran {
+                    ran.error = Some(why.clone());
+                }
+            };
+            match closing.clone() {
+                Some(mut entry) => {
+                    fail(&mut entry);
+                    self.query_log.replace(Some(entry));
+                }
+                None => self.log_with(fail),
+            }
+        } else if let Some(entry) = closing {
+            self.query_log.replace(Some(entry));
+        }
+        if !keep_open {
+            self.flush_log(None);
+        }
+        if let Some(why) = failure {
             self.footer.set_label(&format!("{}: {why}", candidate.title));
             log::warn("action-failed", Some(&action), why);
             return;
@@ -1242,6 +1339,75 @@ impl Panel {
                 }
             }
             _ => {}
+        }
+    }
+
+    // ---- the miss log ------------------------------------------------------
+
+    /// Follows the text into the current query's entry. A query that ended
+    /// in a choice is written out once the text moves on.
+    fn note_typed(&self, text: &str) {
+        let Some(_) = &self.recorder else {
+            return;
+        };
+        let concluded = self
+            .query_log
+            .borrow()
+            .as_ref()
+            .is_some_and(|entry| entry.chose.is_some() && entry.query != text);
+        if concluded {
+            self.flush_log(None);
+        }
+        let mut log = self.query_log.borrow_mut();
+        match log.as_mut() {
+            Some(entry) => entry.typed(text),
+            None if !text.trim().is_empty() => {
+                let mut entry = misses::Entry::start("");
+                entry.typed(text);
+                self.query_started.set(Instant::now());
+                *log = Some(entry);
+            }
+            None => return,
+        }
+        if self.from_voice.get()
+            && let Some(entry) = log.as_mut()
+        {
+            entry.voice = true;
+        }
+    }
+
+    fn log_with(&self, change: impl FnOnce(&mut misses::Entry)) {
+        if let Some(entry) = self.query_log.borrow_mut().as_mut() {
+            change(entry);
+        }
+    }
+
+    /// Writes the current query out, if there is one. `why` is the reason
+    /// the panel closed, when it did.
+    fn flush_log(&self, why: Option<&str>) {
+        let Some(recorder) = &self.recorder else {
+            return;
+        };
+        let Some(mut entry) = self.query_log.take() else {
+            return;
+        };
+        // Cleared, then closed: the last phrasing is the query, and what
+        // the panel showed for it is no longer known.
+        if entry.query.trim().is_empty()
+            && let Some(last) = entry.drafts.pop()
+        {
+            entry.query = last;
+            entry.rows.clear();
+        }
+        if self.pending.borrow().is_some() && entry.outcome == Outcome::Dismissed {
+            entry.outcome = Outcome::Cancelled;
+        }
+        if entry.chose.is_none() && entry.outcome == Outcome::Dismissed {
+            entry.dismissed = why.map(str::to_owned);
+        }
+        entry.ms = self.query_started.get().elapsed().as_millis() as u64;
+        if let Err(e) = recorder.record(&entry) {
+            log::warn("miss-log-failed", None, e);
         }
     }
 

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **Miss log (P1)**: an opt-in, local record of panel queries, off by default. `sam review on`
+  starts it: each query, any earlier phrasing deleted on the way, the rows offered, the row
+  chosen, the router's proposal and whether the action ran, failed or was cancelled go to
+  `~/.local/state/sam/queries.jsonl` (owner-only, newest 20,000 kept). `sam review` walks the
+  misses newest first, suggests a label from what was chosen and saves it to
+  `~/.local/share/sam/review.toml` in the real-use format; `sam eval` runs those labels after
+  the frozen set. `sam review --stats`, `--list [--all]` and `--clear`.
+- **Fix**: Enter on a calculation or conversion copies the result. The panel never handled
+  `clipboard.copy`, so it reported "carried out by the panel" instead. The miss log found it.
+- The idle cube turns 15% slower.
 - **Questions go to the answer model**: Enter on "Ask locally" for a what/who/when/where/why/
   which/how question skips the action router, which had proposed `help.show` (copy the help
   text) for "How many seconds are there in twenty-four hours?". The router may propose

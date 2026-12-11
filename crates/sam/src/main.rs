@@ -5,6 +5,7 @@ mod app;
 mod cli;
 mod needle;
 mod orb;
+mod review;
 mod rich;
 mod panel;
 mod row;
@@ -35,7 +36,12 @@ USAGE
   sam status                  status, version, service and memory
   sam doctor                  versions, sources and action count
   sam schema [--fingerprint]  the canonical router catalogue
-  sam eval [--no-needle]      the frozen real-use set; non-zero on a miss
+  sam eval [--no-needle]      the frozen real-use set; non-zero on a miss;
+                              also runs your `sam review` labels
+  sam review [on|off]         label misses from the local miss log (opt-in);
+             --stats          totals and progress toward 150 labels
+             --list [--all]   recent misses, or every query
+             --clear [--yes]  delete the recorded queries
   sam ask QUESTION            answer offline with the local model (answer.model)
   sam log [journalctl args]   what went wrong today, from the journal
   sam --gapplication-service  run hidden, as the systemd unit does
@@ -51,6 +57,7 @@ fn main() -> ExitCode {
         Some("query") => cli::query(&args[2..]),
         Some("run") => cli::run(&args[2..]),
         Some("eval") => cli::eval(&args[2..]),
+        Some("review") => review::review(&args[2..]),
         Some("ask") => cli::ask(&args[2..]),
         Some("bench") => cli::bench(&args[2..]),
         Some("voice") => cli::voice(&args[2..]),

@@ -110,6 +110,28 @@ The router cannot improve without examples of where it fails, and today nothing 
 - A cap and `sam review --clear`; nothing leaves the machine.
 - **Exit gate:** at least 150 labelled misses.
 
+**Status, 2026-12-11: built.** `sam review on` turns it on (`[misses] record`, off by default).
+One JSON line per panel query in `~/.local/state/sam/queries.jsonl`, owner-only, newest 20,000
+kept: the text, phrasings deleted on the way, every row shown with its action, arguments and
+score, the row chosen, the router's raw proposal and what the guards made of it, the outcome
+(ran, failed, cancelled at the confirmation, asked for a value, answered locally, dismissed) and
+the time taken. Every query is kept, not only misses, so a miss can be compared with what went
+right.
+
+A query counts as a miss, strongest evidence first, when the action failed or was refused, a
+confirmation was cancelled, a row below the top was chosen, the router had nothing usable, the
+person rephrased, or the panel closed with nothing useful on top. A read answer (time, a sum)
+closed afterwards is not a miss. Handoffs to the web or the local model count as the tail.
+
+`sam review` walks the unreviewed misses newest first, shows the rows then and Sam's top row
+now, and suggests a label from what the person chose; `now` accepts today's top row. Labels go
+to `~/.local/share/sam/review.toml` in the real-use format, with `seen` pointing back at the
+log, and earlier phrasings can take the same label. `sam eval` runs them after the frozen set
+without changing its exit code. `sam review --stats` tracks progress to the 150.
+
+The first headless run found a bug: Enter on a calculation failed because the panel did not
+handle `clipboard.copy`. Fixed.
+
 ### P2 — Needle v2
 
 - Train on the canonical `sam schema` contract, so the `app`/`path`/`kelvin` adapter in

@@ -20,7 +20,8 @@ registry actions, and no model output is trusted until it has been validated.
    data. Sam does not follow instructions found inside them.
 5. **Constrained actions.** A result action is an identifier, not a command, callback or shell
    string.
-6. **No personal memory.** Sam stores no conversation, profile or long-term query history.
+6. **No personal memory.** Sam stores no conversation, profile or long-term query history. The
+   one exception is the miss log, which the person turns on themselves (see below).
 7. **Models are untrusted.** A model may propose one inert call. The registry, the policy table
    and a fixed handler decide whether it may run.
 
@@ -191,6 +192,22 @@ Not recorded by default:
 Optional diagnostics are local, minimised and explicitly enabled. Transcript capture for
 real-use review is opt-in, local, bounded and clearable. Logs are retained for a bounded period
 and can be cleared by the user.
+
+### The miss log
+
+`sam review on` (or `[misses] record = true`) turns on a local record of panel queries for
+improving Sam. It is off by default. Each line in `~/.local/state/sam/queries.jsonl` holds:
+
+- the query text, including spoken text, and earlier phrasings deleted on the way;
+- the rows the panel listed (title, kind, action and arguments, score);
+- the row chosen, what the router proposed, and whether the action ran, failed or was cancelled;
+- the time and how long the query took.
+
+It holds no file contents, no model answers and nothing from the speech audio. The file is
+readable only by its owner (0600, in a 0700 directory), keeps the newest `max_entries` queries
+(20,000 by default), and is never sent anywhere. `sam review off` stops recording;
+`sam review --clear` deletes it. Labels made with `sam review` go to
+`~/.local/share/sam/review.toml` and stay until the person deletes them.
 
 ## Updates and integrity
 

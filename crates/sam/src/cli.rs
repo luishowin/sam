@@ -21,14 +21,14 @@ const USAGE: u8 = 2;
 const NOTHING: u8 = 4;
 const NEEDS_YES: u8 = 3;
 
-struct Timed {
-    results: sam_core::engine::Results,
+pub(crate) struct Timed {
+    pub(crate) results: sam_core::engine::Results,
     sync_ms: f64,
     files_ms: Option<f64>,
     files_error: Option<String>,
 }
 
-fn search_all(world: &World, text: &str) -> Timed {
+pub(crate) fn search_all(world: &World, text: &str) -> Timed {
     let started = Instant::now();
     let mut results = world.search(text);
     let sync_ms = started.elapsed().as_secs_f64() * 1000.0;
@@ -49,11 +49,11 @@ fn search_all(world: &World, text: &str) -> Timed {
     }
 }
 
-fn flag(args: &[String], name: &str) -> bool {
+pub(crate) fn flag(args: &[String], name: &str) -> bool {
     args.iter().any(|a| a == name)
 }
 
-fn option<T: std::str::FromStr>(args: &[String], name: &str) -> Result<Option<T>, String> {
+pub(crate) fn option<T: std::str::FromStr>(args: &[String], name: &str) -> Result<Option<T>, String> {
     match args.iter().position(|a| a == name) {
         None => Ok(None),
         Some(i) => args
@@ -79,7 +79,7 @@ fn text_of(args: &[String], valued: &[&str]) -> String {
     words.join(" ")
 }
 
-fn usage(msg: &str) -> ExitCode {
+pub(crate) fn usage(msg: &str) -> ExitCode {
     eprintln!("sam: {msg}\n\n{}", crate::HELP);
     ExitCode::from(USAGE)
 }
@@ -230,8 +230,35 @@ pub fn eval(args: &[String]) -> ExitCode {
     let world = World::new();
     world.projects.refresh_now();
     let cases = sam_linux::real_use::cases();
+    let (failed, asked) = eval_set(&world, &cases, use_needle);
+    println!(
+        "\n{} of {} as expected · the router was asked {asked} times",
+        cases.len() - failed,
+        cases.len()
+    );
+    // Labels from `sam review`: this machine's own misses. They report,
+    // but only the frozen set decides the exit code.
+    let labelled = crate::review::labelled_cases();
+    if !labelled.is_empty() {
+        println!("\nYour labels ({})", sam_linux::misses::labels_path().display());
+        let (missed, asked) = eval_set(&world, &labelled, use_needle);
+        println!(
+            "\n{} of {} labels as expected · the router was asked {asked} times",
+            labelled.len() - missed,
+            labelled.len()
+        );
+    }
+    if failed == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
+/// Runs a set of cases; returns the misses and how often the router was asked.
+fn eval_set(world: &World, cases: &[sam_linux::real_use::Case], use_needle: bool) -> (usize, usize) {
     let (mut failed, mut asked) = (0, 0);
-    for case in &cases {
+    for case in cases {
         let started = Instant::now();
         let timed = search_all(&world, &case.query);
         let rows = world.panel_rows(&timed.results, 8);
@@ -257,16 +284,7 @@ pub fn eval(args: &[String]) -> ExitCode {
             }
         }
     }
-    println!(
-        "\n{} of {} as expected · the router was asked {asked} times",
-        cases.len() - failed,
-        cases.len()
-    );
-    if failed == 0 {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    (failed, asked)
 }
 
 pub fn run(args: &[String]) -> ExitCode {
@@ -625,7 +643,7 @@ fn systemctl(args: &[&str]) -> Result<String, String> {
     }
 }
 
-fn restart_service() -> String {
+pub(crate) fn restart_service() -> String {
     match systemctl(&["restart", SERVICE]) {
         Ok(_) => "service restarted".into(),
         Err(e) => format!("service restart failed: {e}"),
@@ -768,7 +786,7 @@ fn voice_menu() {
     }
 }
 
-fn prompt(label: &str) -> String {
+pub(crate) fn prompt(label: &str) -> String {
     print!("{label}");
     let _ = std::io::stdout().flush();
     let mut line = String::new();
@@ -798,6 +816,8 @@ pub fn config(args: &[String]) -> ExitCode {
                 "answer.model" => config.answer.model.clone(),
                 "answer.server" => config.answer.server.clone(),
                 "answer.idle_unload_seconds" => config.answer.idle_unload_seconds.to_string(),
+                "misses.record" => config.misses.record.to_string(),
+                "misses.max_entries" => config.misses.max_entries.to_string(),
                 other => return usage(&format!("unknown key {other:?}")),
             };
             println!("{value}");
@@ -842,6 +862,13 @@ pub fn config(args: &[String]) -> ExitCode {
                 "answer.idle_unload_seconds" => match value.parse::<u64>() {
                     Ok(n) => config.answer.idle_unload_seconds = n,
                     _ => return usage("answer.idle_unload_seconds must be a whole number"),
+                },
+                "misses.record" => {
+                    config.misses.record = matches!(value.as_str(), "1" | "true" | "yes" | "on")
+                }
+                "misses.max_entries" => match value.parse::<usize>() {
+                    Ok(n) if n > 0 => config.misses.max_entries = n,
+                    _ => return usage("misses.max_entries must be a positive whole number"),
                 },
                 other => return usage(&format!("unknown key {other:?}")),
             }

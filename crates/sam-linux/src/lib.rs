@@ -13,6 +13,7 @@ pub mod host;
 pub mod info;
 mod launch;
 pub mod log;
+pub mod misses;
 pub mod paths;
 pub mod probes;
 pub mod projects;

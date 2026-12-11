@@ -10,6 +10,26 @@ pub struct Config {
     pub projects: Projects,
     pub voice: Voice,
     pub answer: Answer,
+    pub misses: Misses,
+}
+
+/// The local miss log (`sam review`): every panel query, what Sam offered
+/// and what happened next. Off by default; nothing leaves the machine.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Misses {
+    pub record: bool,
+    /// The newest this many queries are kept.
+    pub max_entries: usize,
+}
+
+impl Default for Misses {
+    fn default() -> Self {
+        Misses {
+            record: false,
+            max_entries: 20_000,
+        }
+    }
 }
 
 /// Tier 3: an answer-only local model for general questions. It writes text
@@ -271,6 +291,14 @@ mod tests {
         let config = Config::parse("[answer]\nmodel = \"/no/such/model.gguf\"\n").unwrap();
         assert_eq!(config.answer.model_path(), None);
         assert_eq!(config.answer.idle_unload_seconds, 60);
+    }
+
+    #[test]
+    fn the_miss_log_is_off_by_default() {
+        assert!(!Config::default().misses.record);
+        let config = Config::parse("[misses]\nrecord = true\n").unwrap();
+        assert!(config.misses.record);
+        assert_eq!(config.misses.max_entries, 20_000);
     }
 
     #[test]

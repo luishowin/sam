@@ -509,7 +509,8 @@ See [docs/integration-with-ida.md](docs/integration-with-ida.md).
 - Result actions are constrained identifiers, never shell text or callbacks.
 - Local model sidecars speak a Unix socket, not a network address.
 - Operational logs contain handler timing, errors and index health, not transcripts, prompts or
-  per-user search history by default.
+  per-user search history by default. The miss log (`sam review on`) is the opt-in exception:
+  local, owner-only, capped and clearable.
 - Content returned by Sam stays local unless the user explicitly authorises a separate
   handoff by Ida or the OS. The browser handoff is the user's action, performed by the browser.
 
@@ -644,6 +645,19 @@ sam ask how many planets are in the solar system
 
 The model loads only when asked, stops after a quiet minute, and only ever
 writes text: nothing it says can become an action.
+
+To help improve Sam, turn on the miss log. It is off by default and stays on
+this machine. It records each panel query, the rows Sam offered and what you
+did next. `sam review` then walks the misses and saves each one as a test case
+with the row that should have come first:
+
+```sh
+sam review on        # start recording (restarts the service)
+sam review --stats   # how many queries, how many misses, progress to 150 labels
+sam review           # label the misses, newest first
+sam eval             # the frozen set, then your labels
+sam review --clear   # delete the recorded queries; `sam review off` stops recording
+```
 
 ## Contributing
 
