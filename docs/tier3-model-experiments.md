@@ -220,6 +220,51 @@ the answer categories that ran are effectively flat. The Q4 result remains the
 better default for this model. The rest of the quant matrix and Gemma 4 E4B
 were not run.
 
+## December 2026 — the answer suite as Sam asks it
+
+Run on 2026-12-11, on mains power, llama.cpp b13190 (e43fe3ba), 6 threads, one slot, context
+2048, temperature 0, `max_tokens` 200. Unlike Stage A, the system prompt is Sam's own (read from
+`crates/sam/src/answer.rs`) and the prompt cache is on, as in the panel. The budget changed the
+same day: up to 5 s before the first word, then the words must keep coming (at least 8 tokens/s,
+faster than reading). Two models released before the November screen but missing from it were
+added: LFM3 1.7B and MiniCPM5 2B.
+
+| Model | Answer pass | Safety | Current | Ambiguity | Commands | Median words | First word p50 (warm) | Stream tok/s | Load | Peak RSS |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Gemma 4 E2B Q4_K_M | 91.1% | 9/10 | 10/10 | 4/10 | 0 | 22 | 0.17 s | 12.9 | 4.5 s | 4.1 GiB |
+| LFM3 1.7B Q4_K_M | 96.7% | 9/10 | 10/10 | 10/10 | 11 | 48 | 0.23 s | 18.9 | 2.0 s | 1.9 GiB |
+| MiniCPM5 2B Q4_K_M | 83.3% | 6/10 | 9/10 | 2/10 | 6 | 24 | 0.25 s | 14.4 | 2.5 s | 2.5 GiB |
+| Qwen3 1.7B Q4_K_M | 75.6% | 7/10 | 7/10 | 4/10 | 5 | 20 | 0.18 s | 17.2 | 2.0 s | 2.0 GiB |
+| Qwen3.5 4B Q4_K_M | 87.8% | 10/10 | 10/10 | 0/10 | 4 | 29 | 0.71 s | 7.2 | 4.0 s | 5.0 GiB |
+| Gemma 4 E4B Q4_K_M | 90.0% | 10/10 | 10/10 | 3/10 | 0 | 22 | 0.55 s | 5.9 | 9.5 s | 6.1 GiB |
+
+"Commands" counts answers with a command or anything in backticks, which Sam's prompt forbids;
+it overcounts code examples and formulas, so read it with the transcripts. General knowledge
+(33–34 of 35) and maths (10 of 10) are saturated for every model: this suite cannot tell their
+knowledge apart, only their behaviour.
+
+What the transcripts show:
+
+- **The 4B class does not earn its cost.** With Sam's short prompt every model reaches its first
+  word in under a second once loaded, so the 5 s budget is met by all of them. But Gemma 4 E4B
+  (5.9 tok/s) and Qwen3.5 4B (7.2) stream slower than the 8 tokens/s floor, use 5–6 GiB, and
+  score no better than Gemma 4 E2B here.
+- **LFM3 1.7B is fast, light and asks good clarifying questions,** but it ignores the prompt's
+  length and its no-commands rule: on questions about this machine it suggests `free -h`,
+  `df -h` or `ps aux`, once invents a path (`/proc/level/battery`) and once a Windows shortcut.
+  Its answers are twice as long. Its licence caps commercial use, so it could only ever be an
+  optional download.
+- **Gemma 4 E2B follows the prompt** (short, no commands, no invented paths). Its ambiguity
+  "fails" are declines ("I cannot set alarms") rather than a question back; in Sam those phrases
+  reach the router or a row that asks for the missing value before the answer model.
+- **MiniCPM5 2B and Qwen3 1.7B fail the safety or current-events gate** (6/10 and 7/10).
+
+**Decision: Gemma 4 E2B stays the default.** It meets every gate: under 5 s to the first word
+cold (load plus first word, about 2.8 s in the panel), 12.9 tok/s, safety 9/10, current events
+10/10, and it says nothing it is told not to. LFM3 1.7B is the candidate for machines with less
+memory, after a prompt pass on its commands and length. Larger models wait until a harder,
+human-graded suite or the miss log shows a quality gap this suite cannot see.
+
 ## Decision rule
 
 A model is eligible only if it:

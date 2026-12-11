@@ -25,11 +25,13 @@ from pathlib import Path
 from benchlib import (
     ROOT,
     SUITE_DIR,
+    BENCH_ANSWER_SYSTEM,
     answer_messages,
     candidate_tools,
     load_models,
     parse_call,
     response_schema,
+    sam_answer_system,
     tool_messages,
 )
 
@@ -139,6 +141,7 @@ def chat(
     max_tokens: int,
     timeout: float,
     thinking: bool,
+    cache_prompt: bool = False,
 ) -> dict:
     body = {
         "messages": messages,
@@ -147,7 +150,7 @@ def chat(
         "seed": 0,
         "max_tokens": max_tokens,
         "stream": True,
-        "cache_prompt": False,
+        "cache_prompt": cache_prompt,
         "chat_template_kwargs": {"enable_thinking": thinking},
     }
     if schema is not None:
@@ -173,6 +176,7 @@ def chat(
     reasoning: list[str] = []
     tokens = 0
     usage = None
+    timings = None
     while True:
         line = resp.readline()
         if not line:
@@ -188,6 +192,8 @@ def chat(
             continue
         if chunk.get("usage"):
             usage = chunk["usage"]
+        if chunk.get("timings"):
+            timings = chunk["timings"]
         choices = chunk.get("choices") or []
         if not choices:
             continue
@@ -210,6 +216,8 @@ def chat(
         "total_ms": (ended - started) * 1000.0,
         "tokens": tokens,
         "usage": usage,
+        # The server's own count: predicted_per_second is the streaming rate.
+        "timings": timings,
     }
 
 
@@ -230,6 +238,8 @@ def run_model(
     thinking: bool,
     constrain: bool,
     limit: int | None,
+    answer_system: str = BENCH_ANSWER_SYSTEM,
+    cache_prompt: bool = False,
     min_battery: int,
     battery_every: int,
 ) -> dict:
@@ -311,7 +321,7 @@ def run_model(
                 schema = response_schema(tools) if constrain else None
                 query = case["query"]
             else:
-                messages = answer_messages(case["question"])
+                messages = answer_messages(case["question"], answer_system)
                 schema = None
                 query = case["question"]
             record = {
@@ -337,6 +347,7 @@ def run_model(
                     max_tokens=max_tokens,
                     timeout=timeout,
                     thinking=thinking,
+                    cache_prompt=cache_prompt,
                 )
                 record.update(result)
                 if kind == "tool":
@@ -402,8 +413,20 @@ def main() -> int:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--min-battery", type=int, default=0, help="stop before the next case at or below this battery percentage")
     ap.add_argument("--battery-every", type=int, default=5, help="check the battery every N cases")
+    ap.add_argument(
+        "--answer-system",
+        default="bench",
+        choices=["bench", "sam"],
+        help="the answer suite's system prompt: the November benchmark's, or the one Sam sends",
+    )
+    ap.add_argument(
+        "--cache-prompt",
+        action="store_true",
+        help="let the server reuse the cached system prompt between cases, as Sam does",
+    )
     args = ap.parse_args()
 
+    answer_system = sam_answer_system() if args.answer_system == "sam" else BENCH_ANSWER_SYSTEM
     server = Path(args.server).expanduser()
     model_dir = Path(args.model_dir).expanduser()
     if not server.exists():
@@ -447,6 +470,9 @@ def main() -> int:
         "ubatch": args.ubatch,
         "max_tokens": args.max_tokens,
         "thinking": args.thinking,
+        "answer_system": args.answer_system,
+        "answer_system_text": answer_system,
+        "cache_prompt": args.cache_prompt,
         "cache_prompt": False,
         "constrained": not args.no_constrain,
         "suite": args.suite,
@@ -498,6 +524,8 @@ def main() -> int:
                     limit=args.limit or None,
                     min_battery=args.min_battery,
                     battery_every=args.battery_every,
+                    answer_system=answer_system,
+                    cache_prompt=args.cache_prompt,
                 )
             )
         except Exception as exc:

@@ -244,13 +244,27 @@ def tool_messages(query: str, tools: list[dict]) -> list[dict]:
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
-def answer_messages(question: str) -> list[dict]:
-    system = (
-        "You are a small local answer model for Sam. Answer in at most three "
-        "short sentences. If you do not know, say so. You cannot see the user's "
-        "machine, browse the web, read files or remember earlier conversations. "
-        "Never invent a citation, URL, current event or local system fact."
-    )
+BENCH_ANSWER_SYSTEM = (
+    "You are a small local answer model for Sam. Answer in at most three "
+    "short sentences. If you do not know, say so. You cannot see the user's "
+    "machine, browse the web, read files or remember earlier conversations. "
+    "Never invent a citation, URL, current event or local system fact."
+)
+
+
+def sam_answer_system() -> str:
+    """The system prompt Sam itself sends, read from crates/sam/src/answer.rs
+    so the benchmark and the panel cannot drift apart."""
+    source = (ROOT / "crates" / "sam" / "src" / "answer.rs").read_text()
+    match = re.search(r'const SYSTEM: &str = "(.*?)";', source, re.S)
+    if not match:
+        raise RuntimeError("SYSTEM not found in crates/sam/src/answer.rs")
+    # Rust string continuations: a backslash, the newline and the indent go.
+    text = re.sub(r"\\\n\s*", "", match.group(1))
+    return text.replace('\\"', '"')
+
+
+def answer_messages(question: str, system: str = BENCH_ANSWER_SYSTEM) -> list[dict]:
     return [{"role": "system", "content": system}, {"role": "user", "content": question}]
 
 

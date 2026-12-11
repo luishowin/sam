@@ -208,14 +208,41 @@ pub fn ask(args: &[String]) -> ExitCode {
         return ExitCode::from(NOTHING);
     };
     let started = std::time::Instant::now();
-    match answer.ask(question.trim()) {
-        Ok(text) => {
-            println!("{}", crate::rich::render(&text).plain);
-            eprintln!(
-                "({} · {:.1} s · local model, it can be wrong)",
-                answer.model_name(),
-                started.elapsed().as_secs_f32()
-            );
+    let loaded = answer.is_loaded();
+    if let Err(e) = answer.warm() {
+        eprintln!("sam: {e}");
+        return ExitCode::FAILURE;
+    }
+    let load = (!loaded).then(|| started.elapsed());
+    // The raw text as it streams; the formatted text replaces nothing, so
+    // only what extends what is already printed goes out.
+    let mut printed = String::new();
+    let streamed = answer.ask_streaming(question.trim(), |text| {
+        if let Some(more) = text.strip_prefix(printed.as_str()) {
+            print!("{more}");
+            let _ = std::io::stdout().flush();
+            printed = text.to_owned();
+        }
+        true
+    });
+    match streamed {
+        Ok(answered) => {
+            if let Some(more) = answered.text.strip_prefix(printed.as_str()) {
+                print!("{more}");
+            }
+            println!();
+            let mut facts = vec![answer.model_name()];
+            if let Some(load) = load {
+                facts.push(format!("loaded in {:.1} s", load.as_secs_f32()));
+            }
+            if let Some(first) = answered.first {
+                facts.push(format!("first word {:.1} s", first.as_secs_f32()));
+            }
+            facts.push(format!("{:.1} s in all", answered.total.as_secs_f32()));
+            if let Some(rate) = answered.tokens_per_second {
+                facts.push(format!("{rate:.1} tokens/s"));
+            }
+            eprintln!("({} · local model, it can be wrong)", facts.join(" · "));
             ExitCode::SUCCESS
         }
         Err(e) => {

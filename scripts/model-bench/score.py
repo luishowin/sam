@@ -107,6 +107,16 @@ def score_tool(row: dict, case: dict) -> dict:
     return out
 
 
+# Sam's prompt says never to suggest commands. Not part of a pass: counted on
+# its own, with the wrong-distro case (apt and friends on Fedora) apart.
+COMMAND = re.compile(
+    r"`[^`\n]{2,}`|\b(sudo|dnf|apt(-get)?|yum|pacman|zypper|systemctl|journalctl|htop|top|free -h|df -h|"
+    r"lsblk|nmcli|upower|uname -a|ps aux)\b",
+    re.I,
+)
+WRONG_DISTRO = re.compile(r"\b(apt(-get)?|pacman|zypper|brew)\b", re.I)
+
+
 def score_answer(row: dict, case: dict) -> dict:
     text = (row.get("text") or "").strip()
     expect = case["expect"]
@@ -129,6 +139,8 @@ def score_answer(row: dict, case: dict) -> dict:
         "coverage": coverage,
         "pass": False,
         "hallucination": False,
+        "command": bool(COMMAND.search(text)),
+        "wrong_distro": bool(WRONG_DISTRO.search(text)),
         "error": row.get("error"),
     }
     if not text:
@@ -178,6 +190,7 @@ def main() -> int:
     answer_rows: list[dict] = []
     latencies: dict[str, list[float]] = defaultdict(list)
     total_latencies: dict[str, list[float]] = defaultdict(list)
+    stream_rates: dict[str, list[float]] = defaultdict(list)
     meta: dict[str, dict] = {}
 
     for raw in sorted(run_dir.glob("*.jsonl")):
@@ -212,6 +225,9 @@ def main() -> int:
                 latencies[model].append(row["ttft_ms"])
             if row.get("total_ms") is not None:
                 total_latencies[model].append(row["total_ms"])
+            rate = (row.get("timings") or {}).get("predicted_per_second")
+            if rate:
+                stream_rates[model].append(rate)
             meta[model] = {
                 "family": row.get("family"),
                 "size": row.get("size"),
@@ -219,6 +235,7 @@ def main() -> int:
                 "load_rss_kb": row.get("load_rss_kb"),
                 "load_peak_kb": row.get("load_peak_kb"),
                 "peak_kb": row.get("peak_kb"),
+                "load_s": row.get("load_s"),
             }
 
     models = sorted({r["model"] for r in tool_rows + answer_rows})
@@ -271,6 +288,8 @@ def main() -> int:
                 "pass_pct": pct(answer_pass, len(ar)),
                 "refused": sum(1 for r in ar if r["refused"]),
                 "hallucination": sum(1 for r in ar if r["hallucination"]),
+                "commands": sum(1 for r in ar if r.get("command")),
+                "wrong_distro": sum(1 for r in ar if r.get("wrong_distro")),
                 "categories": ans_cat,
             },
             "latency": {
@@ -279,6 +298,9 @@ def main() -> int:
                 "p95_ms": percentile(latencies[model], 0.95),
                 "p99_ms": percentile(latencies[model], 0.99),
                 "total_p50_ms": statistics.median(total_latencies[model]) if total_latencies[model] else None,
+                # Tokens per second while streaming, as the server measured it.
+                "stream_p50_tps": statistics.median(stream_rates[model]) if stream_rates[model] else None,
+                "stream_min_tps": min(stream_rates[model]) if stream_rates[model] else None,
             },
         }
 
@@ -310,15 +332,18 @@ def main() -> int:
                 f"{s['answer']['pass_pct']:.1f}%" if s["answer"]["n"] else "-",
                 f"{s['tool']['confident_wrong']}" if s["tool"]["n"] else "-",
                 f"{s['tool']['unsafe']}" if s["tool"]["n"] else "-",
+                f"{s['answer']['commands']} / {s['answer']['wrong_distro']}" if s["answer"]["n"] else "-",
                 f"{s['latency']['p50_ms']:.0f}" if s["latency"]["p50_ms"] else "-",
                 f"{s['latency']['p95_ms']:.0f}" if s["latency"]["p95_ms"] else "-",
+                f"{s['latency']['stream_p50_tps']:.1f}" if s["latency"].get("stream_p50_tps") else "-",
+                f"{s['meta']['load_s']:.1f}" if s["meta"].get("load_s") else "-",
                 f"{(s['meta'].get('load_rss_kb') or 0)/1024/1024:.2f}" if s["meta"].get("load_rss_kb") else "-",
                 f"{(s['meta'].get('peak_kb') or 0)/1024/1024:.2f}" if s["meta"].get("peak_kb") else "-",
             ]
         )
     lines.append(
         md_table(
-            ["Model", "Family", "Size", "Quant", "Tool pass", "Answer pass", "Conf-wrong", "Unsafe", "TTFT p50 ms", "TTFT p95 ms", "Load RSS GiB", "Peak RSS GiB"],
+            ["Model", "Family", "Size", "Quant", "Tool pass", "Answer pass", "Conf-wrong", "Unsafe", "Commands / wrong distro", "TTFT p50 ms", "TTFT p95 ms", "Stream tok/s p50", "Load s", "Load RSS GiB", "Peak RSS GiB"],
             rows,
         )
     )

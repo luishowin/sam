@@ -564,7 +564,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
         <li><div><b>Fix the triage.</b> <span class="status s-done" style="margin-left:6px">Done</span> <span>Confidently wrong rows, the Needle cold starts and the router's opposite meanings, fixed on 11 December and frozen into <code>sam eval</code>. Voice now loads on demand. The latency gate on mains power remains.</span></div></li>
         <li><div><b>A local miss log.</b> <span class="status s-done" style="margin-left:6px">Built</span> <span>Opt-in and local only: <code>sam review on</code> records each query and what happened, and <code>sam review</code> turns the misses into test cases. Next: 150 labelled misses from ordinary use.</span></div></li>
         <li><div><b>Needle v2.</b> <span>Retrain on the canonical schema with real misses and polarity hard negatives (kill ≠ launch, off ≠ on), and get a confidence score.</span></div></li>
-        <li><div><b>Tier 3, answer-only.</b> <span class="status s-done" style="margin-left:6px">First cut</span> <span>“Ask locally” answers general questions offline with a 2B model that loads when asked and never proposes an action. Next: the answer card from the mockups.</span></div></li>
+        <li><div><b>Tier 3, answer-only.</b> <span class="status s-done" style="margin-left:6px">First cut</span> <span>“Ask locally” answers general questions offline with Gemma 4 E2B, which loads when asked, streams its answer word by word (first word in about a second, under 3 s from cold) and never proposes an action. Next: the answer card from the mockups.</span></div></li>
         <li><div><b>The panel from the mockups.</b> <span>Ghost completion, inline maths, an answer card with “Ask Ida”, status chips, and a thinking cube in the bar that shows when a local model is working (done).</span></div></li>
         <li><div><b>Open-source release.</b> <span>An install that works on a clean machine, this site, and a guide to adding a capability.</span></div></li>
       </ol>
@@ -632,7 +632,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
           <li><b>Asking for a missing detail.</b> 0–27% in every model. They invent a default instead.</li>
           <li><b>Acting as the router.</b> The 2B class proposes <code>terminal.open</code>, <code>url.open</code> or <code>clipboard.copy</code> for injection and password prompts.</li>
           <li><b>Running while you type.</b> Router prompts take 1–10 s to the first token on this CPU.</li>
-          <li><b>4B models on this laptop.</b> 6–8 GB peak and over 7 s to the first token.</li>
+          <li><b>4B models on this laptop.</b> 5–6 GB and under 8 words a second once streaming, with no better answers than the 2B default (December run).</li>
         </ul>
       </div>
     </div>

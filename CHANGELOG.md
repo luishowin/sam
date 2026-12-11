@@ -12,6 +12,19 @@
 - **Fix**: Enter on a calculation or conversion copies the result. The panel never handled
   `clipboard.copy`, so it reported "carried out by the panel" instead. The miss log found it.
 - The idle cube turns 15% slower.
+- **Answers stream**: a local answer appears word by word as the model writes it, in the card
+  and in `sam ask`, which also prints the load time, the first word and tokens per second. Esc
+  stops an answer and the model stays loaded. A reply that ends before the server says it is
+  done is reported as cut off, not shown as complete.
+- **Fix**: the local model server was killed at random, sometimes mid-answer.
+  `PR_SET_PDEATHSIG` follows the thread that spawned the server, and the panel spawned it from a
+  GLib pool thread that could exit. Servers now start from one long-lived launcher thread.
+- The miss log records each local answer's timings (never its text); `sam review --stats`
+  reports them against a 5 s budget for the first word.
+- **Tier 3 benchmark, December run**: the harness can ask with Sam's own prompt and the prompt
+  cache on (`--answer-system sam --cache-prompt`), records the streaming rate and counts answers
+  that suggest commands. Six models on llama.cpp b13190: Gemma 4 E2B stays the default; LFM3 1.7B
+  and MiniCPM5 2B were added to the matrix.
 - **Questions go to the answer model**: Enter on "Ask locally" for a what/who/when/where/why/
   which/how question skips the action router, which had proposed `help.show` (copy the help
   text) for "How many seconds are there in twenty-four hours?". The router may propose

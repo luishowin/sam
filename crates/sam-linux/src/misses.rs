@@ -60,6 +60,9 @@ pub struct Entry {
     /// The action that ran, and whether it worked.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ran: Option<Ran>,
+    /// How a local answer arrived: timings only, never its text.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub answer: Option<Answer>,
     /// From the first keystroke to the end, in milliseconds.
     pub ms: u64,
     /// The last change added text: a deletion now leaves a draft.
@@ -211,6 +214,28 @@ impl Ran {
             error: None,
         }
     }
+}
+
+/// How the local answer model did, for one answer.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Answer {
+    /// The model file's name.
+    pub model: String,
+    /// Loading the model first, when it was not loaded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub load_ms: Option<u64>,
+    /// From the request to the first visible word.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub first_ms: Option<u64>,
+    pub total_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tokens_per_second: Option<f64>,
+    /// Reading the prompt, as the server timed it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prompt_ms: Option<u64>,
 }
 
 /// Why a query counts as a miss. The order is the order of evidence: a

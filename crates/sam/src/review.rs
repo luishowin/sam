@@ -128,6 +128,8 @@ fn stats() -> ExitCode {
     let asked = entries.iter().filter(|e| e.router.is_some()).count();
     println!("  {voice:>5}  by voice · {asked} asked the router");
 
+    answer_stats(entries);
+
     let missed: Vec<(Miss, &Entry)> = entries
         .iter()
         .filter_map(|e| e.miss().map(|m| (m, e)))
@@ -376,6 +378,9 @@ fn show(
                 .map_or_else(String::new, |e| format!(" — failed: {e}"))
         );
     }
+    if let Some(answer) = &entry.answer {
+        println!("  answer: {}", answer_facts(answer));
+    }
     if let Some(why) = &entry.dismissed {
         println!("  closed: {why}");
     }
@@ -526,6 +531,53 @@ fn describe(case: &Case) -> String {
         text.push_str(&format!(" {name}={value}"));
     }
     text
+}
+
+/// "gemma4-e2b · loaded 1.8 s · first word 1.0 s · 4.0 s in all · 12.2 tokens/s"
+fn answer_facts(answer: &misses::Answer) -> String {
+    let mut facts = vec![answer.model.clone()];
+    if let Some(ms) = answer.load_ms {
+        facts.push(format!("loaded {:.1} s", ms as f64 / 1000.0));
+    }
+    if let Some(ms) = answer.first_ms {
+        facts.push(format!("first word {:.1} s", ms as f64 / 1000.0));
+    }
+    facts.push(format!("{:.1} s in all", answer.total_ms as f64 / 1000.0));
+    if let Some(rate) = answer.tokens_per_second {
+        facts.push(format!("{rate:.1} tokens/s"));
+    }
+    facts.join(" · ")
+}
+
+/// Local answers against the budget: the first word within 5 s, counted
+/// from Enter, so a cold load counts too.
+fn answer_stats(entries: &[Entry]) {
+    const BUDGET_MS: u64 = 5000;
+    let answers: Vec<&misses::Answer> = entries.iter().filter_map(|e| e.answer.as_ref()).collect();
+    if answers.is_empty() {
+        return;
+    }
+    let mut waits: Vec<u64> = answers
+        .iter()
+        .filter_map(|a| a.first_ms.map(|first| first + a.load_ms.unwrap_or(0)))
+        .collect();
+    waits.sort_unstable();
+    let mut rates: Vec<f64> = answers.iter().filter_map(|a| a.tokens_per_second).collect();
+    rates.sort_by(f64::total_cmp);
+    let within = waits.iter().filter(|w| **w <= BUDGET_MS).count();
+    let cold = answers.iter().filter(|a| a.load_ms.is_some()).count();
+    let median = |v: &[u64]| v.get(v.len() / 2).copied().unwrap_or(0);
+    println!(
+        "\nLocal answers: {} ({cold} with a cold load) · first word p50 {:.1} s, worst {:.1} s · \
+         {within} of {} within 5 s",
+        answers.len(),
+        median(&waits) as f64 / 1000.0,
+        waits.last().copied().unwrap_or(0) as f64 / 1000.0,
+        waits.len()
+    );
+    if let Some(rate) = rates.get(rates.len() / 2) {
+        println!("  streaming p50 {rate:.1} tokens/s, slowest {:.1}", rates[0]);
+    }
 }
 
 fn day(at: &str) -> &str {

@@ -201,6 +201,7 @@ improving Sam. It is off by default. Each line in `~/.local/state/sam/queries.js
 - the query text, including spoken text, and earlier phrasings deleted on the way;
 - the rows the panel listed (title, kind, action and arguments, score);
 - the row chosen, what the router proposed, and whether the action ran, failed or was cancelled;
+- for a local answer, the model's name and timings (load, first word, total, tokens per second);
 - the time and how long the query took.
 
 It holds no file contents, no model answers and nothing from the speech audio. The file is

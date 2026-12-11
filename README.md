@@ -412,8 +412,8 @@ minimum reference machine before becoming release gates.
 | Complete local search | Under 50 ms |
 | Simple live system-information retrieval | Under 100 ms |
 | Tier 1 router, warm | Under 250 ms p95 |
-| Tier 3 TTFT, warm | Under 1 s p95 |
-| Tier 3 TTFT, cold | Under 4 s p95 |
+| Tier 3 first word, warm | Under 5 s, then streaming at 8 tokens/s or more |
+| Tier 3 first word, cold | Reported, not gated: loading reads gigabytes |
 | Typical Sam resident memory, Tier 0 | Under 250 MB |
 | Idle memory, Tier 0 | Under 100 MB |
 | Idle CPU | Near zero |
@@ -644,7 +644,8 @@ sam ask how many planets are in the solar system
 ```
 
 The model loads only when asked, stops after a quiet minute, and only ever
-writes text: nothing it says can become an action.
+writes text: nothing it says can become an action. Answers stream in as they
+are written; Esc stops one.
 
 To help improve Sam, turn on the miss log. It is off by default and stays on
 this machine. It records each panel query, the rows Sam offered and what you

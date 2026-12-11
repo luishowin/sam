@@ -92,3 +92,27 @@ file = "gemma-4-E4B-it-Q4_K_M.gguf"
 stage = "screen"
 thinking = "off"
 notes = "Effective 4B; actual text footprint is much larger."
+
+# Added 2026-12-11: released before the November screen but not in it.
+
+[[model]]
+id = "lfm3-1.7b-q4km"
+family = "LFM3"
+size = "1.7B"
+quant = "Q4_K_M"
+repo = "LiquidAI/LFM3-1.7B-GGUF"
+file = "LFM3-1.7B-Q4_K_M.gguf"
+stage = "december"
+thinking = "off"
+notes = "Liquid AI, 24 Oct 2026; needs a llama.cpp with LLM_ARCH_LFM3. Licence caps commercial use: a download, never bundled."
+
+[[model]]
+id = "minicpm5-2b-q4km"
+family = "MiniCPM5"
+size = "2B"
+quant = "Q4_K_M"
+repo = "openbmb/MiniCPM5-2B-GGUF"
+file = "MiniCPM5-2B-Q4_K_M.gguf"
+stage = "december"
+thinking = "off"
+notes = "OpenBMB, 5 Sep 2026, Apache 2.0; llama architecture."

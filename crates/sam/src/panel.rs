@@ -71,6 +71,7 @@ pub struct Panel {
     detail_body: gtk::Label,
     detail_swatch: gtk::DrawingArea,
     detail_copy: gtk::Button,
+    detail_scroll: gtk::ScrolledWindow,
     detail_text: RefCell<String>,
     detail_color: Rc<RefCell<Option<gdk::RGBA>>>,
     color_window: RefCell<Option<gtk::Window>>,
@@ -305,6 +306,7 @@ impl Panel {
             detail_body,
             detail_swatch,
             detail_copy,
+            detail_scroll: detail_scroll.clone(),
             detail_text: RefCell::new(String::new()),
             detail_color,
             color_window: RefCell::new(None),
@@ -622,6 +624,18 @@ impl Panel {
         self.present_detail(title, copy, color);
     }
 
+    /// New text for the card already on screen, as an answer streams in.
+    /// The view follows the end of the text.
+    fn update_detail_markup(&self, markup: &str, copy: &str) {
+        self.detail_body.set_markup(markup);
+        self.detail_text.replace(copy.to_owned());
+        let scroll = self.detail_scroll.clone();
+        glib::idle_add_local_once(move || {
+            let adjustment = scroll.vadjustment();
+            adjustment.set_value(adjustment.upper() - adjustment.page_size());
+        });
+    }
+
     fn present_detail(&self, title: &str, copy: &str, color: Option<Rgb>) {
         self.detail_title.set_label(title);
         self.detail_text.replace(copy.to_owned());
@@ -656,58 +670,108 @@ impl Panel {
         self.asking.set(true);
         let panel = self.clone();
         let asked = question.clone();
+        let model = answer.model_name();
         glib::spawn_future_local(async move {
+            let current =
+                |panel: &Panel| panel.generation.get() == generation && panel.window.is_visible();
+            let mut load = None;
             if !answer.is_loaded() {
                 panel.orb.set_state(OrbState::Working);
                 panel.say("Loading the local model — a few seconds the first time…");
                 let warming = answer.clone();
+                let started = Instant::now();
                 let warmed = gio::spawn_blocking(move || warming.warm())
                     .await
                     .unwrap_or_else(|_| Err("the answer worker failed".into()));
+                load = Some(started.elapsed());
                 if let Err(error) = warmed {
                     panel.asking.set(false);
                     panel.settle_orb();
+                    panel.log_answer_failure(&error);
                     panel.say(&format!("Local answer: {error}"));
                     return;
                 }
             }
             panel.orb.set_state(OrbState::Reasoning);
-            if panel.generation.get() == generation {
+            if current(&panel) {
                 panel.say("Thinking locally…");
             }
-            let reply = gio::spawn_blocking(move || answer.ask(&asked))
+            // The answer streams in: each piece is the whole answer so far.
+            // Once the panel moves on, the receiver goes, the worker's next
+            // send fails and the server stops writing.
+            let (sender, mut pieces) = futures_channel::mpsc::unbounded::<String>();
+            let worker = gio::spawn_blocking(move || {
+                answer.ask_streaming(&asked, |text| sender.unbounded_send(text.to_owned()).is_ok())
+            });
+            let mut shown = false;
+            while let Some(text) = futures_util::StreamExt::next(&mut pieces).await {
+                if !current(&panel) {
+                    break;
+                }
+                let reply = crate::rich::render(&text);
+                if shown {
+                    panel.update_detail_markup(&reply.markup, &reply.plain);
+                } else {
+                    panel.show_detail_markup(&question, &reply.markup, &reply.plain, None);
+                    panel.say("Answering locally… · esc stops");
+                    shown = true;
+                }
+            }
+            drop(pieces);
+            let reply = worker
                 .await
                 .unwrap_or_else(|_| Err("the answer worker failed".into()));
             panel.asking.set(false);
             panel.settle_orb();
-            if panel.generation.get() != generation || !panel.window.is_visible() {
+            if !current(&panel) {
                 return;
             }
             match reply {
-                Ok(text) => {
+                Ok(answered) => {
                     // Small models write LaTeX and Markdown anyway; show
                     // them as maths and type, and copy the plain text.
-                    let reply = crate::rich::render(&text);
+                    let reply = crate::rich::render(&answered.text);
                     let markup = format!(
                         "{}\n\n<span size=\"small\" alpha=\"60%\">Local model, offline · it can be wrong</span>",
                         reply.markup
                     );
-                    panel.show_detail_markup(&question, &markup, &reply.plain, None);
-                    panel.log_with(|entry| entry.outcome = Outcome::Answered);
+                    if shown {
+                        panel.update_detail_markup(&markup, &reply.plain);
+                    } else {
+                        panel.show_detail_markup(&question, &markup, &reply.plain, None);
+                    }
+                    panel.log_with(|entry| {
+                        entry.outcome = Outcome::Answered;
+                        entry.answer = Some(misses::Answer {
+                            model,
+                            load_ms: load.map(|d| d.as_millis() as u64),
+                            first_ms: answered.first.map(|d| d.as_millis() as u64),
+                            total_ms: answered.total.as_millis() as u64,
+                            tokens: answered.tokens,
+                            tokens_per_second: answered
+                                .tokens_per_second
+                                .map(|r| (r * 10.0).round() / 10.0),
+                            prompt_ms: answered.prompt_ms.map(|ms| ms.round() as u64),
+                        });
+                    });
                     panel.say(FOOTER_IDLE);
                 }
                 Err(error) => {
-                    panel.log_with(|entry| {
-                        entry.outcome = Outcome::Failed;
-                        entry.ran = Some(misses::Ran {
-                            action: "answer.local".into(),
-                            error: Some(error.clone()),
-                            ..misses::Ran::default()
-                        });
-                    });
+                    panel.log_answer_failure(&error);
                     panel.say(&format!("Local answer: {error}"));
                 }
             }
+        });
+    }
+
+    fn log_answer_failure(&self, error: &str) {
+        self.log_with(|entry| {
+            entry.outcome = Outcome::Failed;
+            entry.ran = Some(misses::Ran {
+                action: "answer.local".into(),
+                error: Some(error.to_owned()),
+                ..misses::Ran::default()
+            });
         });
     }
 

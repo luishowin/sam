@@ -60,6 +60,15 @@ python3 scripts/model-bench/run.py \
 # score it
 python3 scripts/model-bench/score.py target/bench/stageA-qwen3.5-2b
 
+# the answer suite as Sam asks it (December 2026): Sam's own system prompt,
+# read from crates/sam/src/answer.rs, and the server's prompt cache on
+python3 scripts/model-bench/run.py \
+  --models gemma4-e2b-q4km,lfm3-1.7b-q4km \
+  --suite answer --answer-system sam --cache-prompt --max-tokens 200 \
+  --min-battery 30 \
+  --server ~/src/llama.cpp-b13190/build/bin/llama-server \
+  --out target/bench/answers-sam
+
 # raw throughput across threads
 python3 scripts/model-bench/resources.py \
   --models qwen3.5-2b-q4km \
@@ -73,7 +82,10 @@ python3 scripts/model-bench/resources.py \
   `--threads` and `--threads-batch` recorded in the manifest. Sam serves one
   request at a time; the default four slots inflate RSS.
 - Prompt caching is disabled (`cache_prompt: false`) so every case pays the
-  full prompt-processing cost. The first Stage A run accidentally left the
+  full prompt-processing cost, unless `--cache-prompt` asks for Sam's own
+  setting, where the system prompt is read once and reused.
+- Each answer records the server's `timings`; the report's "Stream tok/s" is
+  its `predicted_per_second`, the rate the words appear once they start. The first Stage A run accidentally left the
   server default on; it is kept as a cache-on comparison and is not used for
   the final ranking.
 - Thinking is disabled with `--reasoning off --reasoning-budget 0`. Gemma 4

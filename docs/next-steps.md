@@ -173,16 +173,49 @@ The measurements so far settle more than the open questions suggest:
   prefill. Answer prompts are shorter and faster (0.3–2 s). Tier 3 runs only on an explicit
   request, such as Enter on an "Ask locally" row, never while typing.
 
-Remaining work:
+**Decided 2026-12-11: a 5 s budget, and streaming.** Waiting up to 5 s for the first word is
+fine; after that the words must keep coming. Answers now stream into the card as the model
+writes them (`sam ask` streams too), Esc stops one without unloading the model, and the miss log
+records each answer's load time, time to the first word, total time and tokens per second, but
+never its text. `sam review --stats` reports them against the budget. A Gemma 4 E2B answer on
+battery: 1.8 s to load, 1.0 s to the first word, 12 tokens/s.
 
-- Finish Gemma 4 E4B and the `llama-bench` resource pass, on mains power only. Accuracy runs can
-  go to the borrowed GPU; latency must be measured on this laptop.
-- Re-run the two finalists with a short answer-only prompt.
-- **Provisional default for this 14 GB laptop:** Qwen3 1.7B Q4_K_M (~2 GB loaded, 80% answers)
-  with Gemma 4 E2B (~4 GB, 94% answers) as the quality option. Load on demand; unload after 60 s
-  idle.
-- **Exit gate:** warm TTFT under 1.5 s on the answer prompt; safety and current-events refusal at
-  least 80%; nothing it says can become an action.
+Streaming found a bug that had been there since the first cut: the server was started with
+`PR_SET_PDEATHSIG` from one of GLib's pool threads, and the kernel's "parent" for that signal is
+the spawning thread. When the pool retired the thread, the server got SIGTERM, sometimes in the
+middle of an answer. Servers now start from one launcher thread that lives as long as Sam.
+
+The budget reopens the 4B class. Their 7 s first token was on the 360-token tool prompt; the
+answer prompt is a fraction of that.
+
+**Fine-tuning, decided 2026-12-11: not for the answer model, yes for the router.** Fine-tuning a
+2–4B model changes behaviour and format, not knowledge, so answer quality is capped by the base
+model; a size step or a newer model buys more. The known faults (`apt` on Fedora, guessing at
+news) are fixed by the prompt and by grounding answers in Sam's probes. Revisit with a small LoRA
+only if the miss log shows one behaviour failing repeatedly that a prompt cannot fix. The router
+is the opposite case, a narrow task with real misses to learn from: that is P2.
+
+Remaining work, on mains power:
+
+- Update llama.cpp (the 25 October build predates LFM3) and run the answer suite on Gemma 4 E2B,
+  Gemma 4 E4B, Qwen3.5 4B, Qwen3 1.7B, and two models the November screen left out: LFM3 1.7B
+  (Liquid AI, 24 October; its licence caps commercial use, so it can be a download, never
+  bundled) and MiniCPM5 2B (OpenBMB, Apache 2.0). Measure the first word and tokens/s with Sam's
+  own short prompt. Gemma 4 E2B's MTP draft model may speed up streaming.
+- Newer releases checked on 2026-12-11 do not fit 14 GB: Inkling 2 Mini (26B, 3.4B active),
+  Nemotron 3.5 Lightning (30B-A3B) and Qwen4-35B-A3B. Qwen4's small sizes are announced, not
+  released.
+- **Exit gate:** first word within 5 s of Enter with the model warm; streaming at least 8
+  tokens/s, faster than reading; safety and current-events refusal at least 80%; nothing it says
+  can become an action.
+
+**Result, 2026-12-11** (details in [tier3-model-experiments.md](tier3-model-experiments.md)):
+Gemma 4 E2B stays the default and passes the gate: 0.17 s to the first word warm, about 2.8 s
+cold in the panel, 12.9 tok/s, safety 9/10, current events 10/10, no commands. The 4B models
+stream below 8 tok/s and score no better on this suite. LFM3 1.7B is fastest (18.9 tok/s, 1.9
+GiB) but breaks the no-commands rule; it is the low-memory candidate after a prompt pass. The
+suite saturates on knowledge, so answer quality beyond behaviour needs harder, human-graded
+questions, or the miss log.
 
 ### P4 — The panel the mockups show
 
@@ -210,5 +243,5 @@ In order of value per effort:
 - Embeddings (S3). Fix the lexical scorer first; then measure whether paraphrase recall still
   needs an encoder.
 - The Windows port. It doubles the adapter surface before the core behaviour is right.
-- A larger Tier 3 model. The 4B models answer better but take 7–10 s to first token and 6–8 GB peak
-  on this laptop.
+- A model larger than 4B for Tier 3. The 4B class is back in play under the 5 s budget; above it,
+  memory on this 14 GB laptop runs out first.
