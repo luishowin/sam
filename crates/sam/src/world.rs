@@ -22,6 +22,23 @@ pub enum NeedleReply {
     No,
 }
 
+/// One router request, ready to send from any thread.
+pub struct NeedleAsk {
+    needle: crate::needle::Needle,
+    text: String,
+    tools: String,
+    fingerprint: String,
+}
+
+impl NeedleAsk {
+    /// Blocks for up to the client timeout. Returns the cleaned text the
+    /// proposal answers, for [`World::needle_answer`].
+    pub fn send(self) -> (String, Option<crate::needle::Call>) {
+        let call = self.needle.propose(&self.text, &self.tools, &self.fingerprint);
+        (self.text, call)
+    }
+}
+
 pub struct World {
     pub engine: Engine,
     pub apps: AppIndex,
@@ -64,25 +81,46 @@ impl World {
         self.engine.rank(results, limit)
     }
 
-    /// Ask the local Needle sidecar for one proposal. Called on submission,
-    /// not on every keystroke: a model miss must not make typing wait.
+    /// Ask the local Needle sidecar for one proposal and wait for it. The
+    /// panel uses [`World::needle_ask`] instead, so the wait is off its
+    /// thread.
     pub fn needle_reply(&self, text: &str) -> NeedleReply {
-        let needle = &self.needle;
+        match self.needle_ask(text) {
+            Some(ask) => {
+                let (text, call) = ask.send();
+                self.needle_answer(&text, call)
+            }
+            None => NeedleReply::No,
+        }
+    }
+
+    /// Everything a router request needs, prepared here; `None` when there
+    /// is not enough of a tool menu to ask with. Called on submission, not
+    /// on every keystroke: a model miss must not make typing wait.
+    pub fn needle_ask(&self, text: &str) -> Option<NeedleAsk> {
         let text = stt_cleanup(text);
         let specs = self.needle_tools(&text);
         if specs.len() < 3 {
-            return NeedleReply::No;
+            return None;
         }
-        let tools = sam_core::schema::tools_json_for(&specs, true);
-        let Some(call) = needle.propose(
-            &text,
-            &tools,
-            &self.engine.registry().schema_fingerprint(),
-        ) else {
+        Some(NeedleAsk {
+            needle: self.needle.clone(),
+            tools: sam_core::schema::tools_json_for(&specs, true),
+            fingerprint: self.engine.registry().schema_fingerprint(),
+            text,
+        })
+    }
+
+    /// What a proposal becomes: a validated candidate, a question, or
+    /// nothing. Guards run here, on the caller's thread.
+    pub fn needle_answer(&self, text: &str, call: Option<crate::needle::Call>) -> NeedleReply {
+        let Some(call) = call else {
             return NeedleReply::No;
         };
-        let reply = self.adapt_call(&call);
-        reply
+        if contradicts(text, &call) || !grounded(text, &call) {
+            return NeedleReply::No;
+        }
+        self.adapt_call(&call)
     }
 
     fn needle_tools(&self, text: &str) -> Vec<&'static ActionSpec> {
@@ -384,6 +422,68 @@ fn needle_hints(text: &str) -> Vec<&'static str> {
     out
 }
 
+/// The router reads the object and misses the verb: "kill chrome" comes
+/// back as `app.launch chrome`, "turn wifi of" as `wifi.set on`. A proposal
+/// that opens or switches on against a word that closes or switches off is
+/// dropped, and the deterministic row stands.
+fn contradicts(text: &str, call: &crate::needle::Call) -> bool {
+    let words: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    let has = |set: &[&str]| words.iter().any(|w| set.contains(w));
+    let stopping = has(&[
+        "kill", "close", "quit", "exit", "stop", "end", "terminate", "shut", "disable",
+        "deactivate", "off", "unmute",
+    ]) || words.last() == Some(&"of");
+    let starting = has(&["on", "enable", "activate", "start", "mute"]);
+    let opens = call.name == "app.launch" || call.name.ends_with(".open");
+    let state = call.arguments.get("state").and_then(serde_json::Value::as_str);
+    (opens && stopping)
+        || (state == Some("on") && stopping)
+        || (state == Some("off") && starting && !stopping)
+}
+
+/// Every value the router proposes must come from the request. Small
+/// models fill a missing argument from the tool's own example ("what time is
+/// it in tokyo" came back as an alarm at 07:30), so a number that is not in
+/// the text, or a free-text value with none of its words in the text, drops
+/// the proposal. Switch words (on, off, up, down) are the router's to choose,
+/// and so is an app name ("open my browser" → firefox): it is resolved
+/// against the installed apps, and the polarity guard covers closing.
+fn grounded(text: &str, call: &crate::needle::Call) -> bool {
+    const CHOICES: &[&str] = &["on", "off", "toggle", "up", "down", "next", "previous", "play", "pause"];
+    let tokens = |s: &str| -> Vec<String> {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric() && c != '.')
+            .map(|t| t.trim_matches('.').to_owned())
+            .filter(|t| !t.is_empty())
+            .collect()
+    };
+    let said = tokens(text);
+    let number = |t: &str| t.parse::<f64>().ok();
+    let said_number = |n: f64| said.iter().filter_map(|t| number(t)).any(|m| m == n);
+    call.arguments.iter().all(|(name, value)| match value {
+        serde_json::Value::Number(n) => n.as_f64().is_some_and(said_number),
+        serde_json::Value::String(s) => {
+            let parts = tokens(s);
+            if matches!(name.as_str(), "app" | "app_id")
+                || (parts.len() == 1 && CHOICES.contains(&parts[0].as_str()))
+            {
+                return true;
+            }
+            let numbers_said = parts
+                .iter()
+                .filter_map(|p| number(p))
+                .all(said_number);
+            let some_word_said = parts.is_empty()
+                || parts.iter().any(|p| said.iter().any(|w| w == p || w.starts_with(p.as_str())));
+            numbers_said && some_word_said
+        }
+        _ => true,
+    })
+}
+
 fn text_arg(call: &crate::needle::Call, name: &str) -> Option<String> {
     call.arguments
         .get(name)
@@ -393,4 +493,55 @@ fn text_arg(call: &crate::needle::Call, name: &str) -> Option<String> {
 
 fn number_arg(call: &crate::needle::Call, name: &str) -> Option<f64> {
     call.arguments.get(name).and_then(serde_json::Value::as_f64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::needle::Call;
+
+    fn call(name: &str, args: serde_json::Value) -> Call {
+        Call {
+            name: name.into(),
+            arguments: args.as_object().cloned().unwrap_or_default(),
+        }
+    }
+
+    #[test]
+    fn polarity_errors_are_dropped() {
+        let none = serde_json::json!({});
+        let launch = call("app.launch", serde_json::json!({"app_id": "chrome"}));
+        assert!(contradicts("kill chrome", &launch));
+        assert!(contradicts("quit chrome", &launch));
+        assert!(!contradicts("open chrome", &launch));
+        assert!(!contradicts("chrome", &launch));
+
+        let on = call("wifi.set", serde_json::json!({"state": "on"}));
+        let off = call("wifi.set", serde_json::json!({"state": "off"}));
+        assert!(contradicts("turn wifi of", &on));
+        assert!(contradicts("turn wifi off", &on));
+        assert!(contradicts("disable wifi", &on));
+        assert!(!contradicts("turn wifi off", &off));
+        assert!(contradicts("turn wifi on", &off));
+        assert!(!contradicts("turn wifi on", &on));
+
+        let mute = call("audio.mute", serde_json::json!({"state": "on"}));
+        assert!(contradicts("unmute", &mute));
+        assert!(!contradicts("mute the sound", &mute));
+        assert!(!contradicts("how long has it been on", &call("probe.uptime", none)));
+    }
+
+    #[test]
+    fn invented_values_are_dropped() {
+        let alarm = call("alarm.set", serde_json::json!({"time": "07:30", "label": "Tokyo"}));
+        assert!(!grounded("what time is it in tokyo", &alarm));
+        assert!(grounded("wake me at 07:30", &call("alarm.set", serde_json::json!({"time": "07:30"}))));
+        assert!(grounded("brighness 40", &call("display.brightness_set", serde_json::json!({"level": 40.0}))));
+        assert!(!grounded("make it brighter", &call("display.brightness_set", serde_json::json!({"level": 80}))));
+        assert!(grounded("turn wifi of", &call("wifi.set", serde_json::json!({"state": "off"}))));
+        assert!(grounded("open chrome", &call("app.launch", serde_json::json!({"app_id": "chrome"}))));
+        assert!(grounded("open my browser", &call("app.launch", serde_json::json!({"app_id": "firefox"}))));
+        assert!(grounded("timer for ten minutes", &call("timer.set", serde_json::json!({"duration": "ten minutes"}))));
+        assert!(!grounded("set a timer", &call("timer.set", serde_json::json!({"duration": "5 minutes"}))));
+    }
 }

@@ -22,6 +22,10 @@ const FAR_FUTURE: i64 = 4_102_444_800;
 /// Score for a file-name hit and a content hit (§5); newer rows get a hair more.
 const NAME_HIT: f32 = 0.75;
 const CONTENT_HIT: f32 = 0.6;
+/// A content match for a typed sentence ("why is my laptop slow"): weighted
+/// for plain text it lands under the web handoff (0.34), so it is listed
+/// but never the Enter default.
+const CONTENT_SENTENCE: f32 = 0.45;
 
 const MATCH_UNION: &str = r#"
   { GRAPH tracker:FileSystem { ?f fts:match ~match . BIND (2 AS ?hit) } }
@@ -166,7 +170,7 @@ fn describe_date(unix: i64) -> String {
         .unwrap_or_default()
 }
 
-fn candidate(hit: Hit, index: usize, note: &str) -> Option<Candidate> {
+fn candidate(hit: Hit, index: usize, note: &str, sentence: bool) -> Option<Candidate> {
     let (path, _) = glib::filename_from_uri(&hit.uri).ok()?;
     let mime = hit.mime.unwrap_or_else(|| {
         gio::content_type_guess(Some(&path), None::<&[u8]>)
@@ -187,7 +191,11 @@ fn candidate(hit: Hit, index: usize, note: &str) -> Option<Candidate> {
     if subtitle.is_empty() {
         subtitle = gio::content_type_get_description(&mime).to_string();
     }
-    let base = if hit.rank >= 2 { NAME_HIT } else { CONTENT_HIT };
+    let base = match (hit.rank >= 2, sentence) {
+        (true, _) => NAME_HIT,
+        (false, false) => CONTENT_HIT,
+        (false, true) => CONTENT_SENTENCE,
+    };
     Some(Candidate {
         title: hit.name,
         subtitle,
@@ -358,7 +366,12 @@ impl FileIndex {
         let rows = |hits: Vec<Hit>, note: &str| -> Vec<Candidate> {
             hits.into_iter()
                 .enumerate()
-                .filter_map(|(i, h)| candidate(h, i, note))
+                .filter_map(|(i, h)| {
+                    // With no words to match, every hit matched the kind and
+                    // date it was asked for: as good as a name match.
+                    let h = if query.terms.is_empty() { Hit { rank: 2, ..h } } else { h };
+                    candidate(h, i, note, query.is_sentence())
+                })
                 .collect()
         };
         // A term that names a project scopes the search to it, when there is

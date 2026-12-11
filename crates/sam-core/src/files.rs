@@ -148,11 +148,20 @@ pub struct FileQuery {
     pub terms: Vec<String>,
     pub kinds: Vec<FileKind>,
     pub range: Option<TimeRange>,
+    /// Typed as plain text, not after "find": the search runs under
+    /// everything else, and a file that only mentions the words of a
+    /// sentence is not what the sentence asked for.
+    pub plain: bool,
 }
 
 impl FileQuery {
     pub fn is_empty(&self) -> bool {
         self.terms.is_empty() && self.kinds.is_empty() && self.range.is_none()
+    }
+
+    /// A plain-text sentence: content matches rank under the web handoff.
+    pub fn is_sentence(&self) -> bool {
+        self.plain && self.terms.len() >= 2
     }
 
     /// The full-text expression: every term must match, as a prefix.

@@ -191,7 +191,8 @@ impl Engine {
             None => {
                 // Files are searched for plain text too, below everything else.
                 if raw.chars().count() >= 3 {
-                    let files = files::parse(&query.words, host.clock());
+                    let mut files = files::parse(&query.words, host.clock());
+                    files.plain = true;
                     query.files = (!files.is_empty()).then_some(files);
                 }
             }
@@ -334,9 +335,16 @@ impl Engine {
     fn commands(&self, query: &Query, host: &dyn Host, out: &mut Vec<Candidate>) {
         if let Some(Hit::Command { command, intent }) = self.grammar.hit(&query.words)
             && self.registry.validate(intent.clone()).is_ok()
-            && let Some(row) = self.command_row(command, intent, 0.97, host)
         {
-            out.push(row);
+            let (intent, note) = settle(intent);
+            if let Some(mut row) = self.command_row(command, intent, 0.97, host) {
+                if let Some(note) = note {
+                    row.subtitle = note;
+                }
+                out.push(row);
+            }
+        } else if query.mode == Mode::Normal {
+            self.near_commands(query, host, out);
         }
         if query.mode != Mode::Normal || query.subject.chars().count() < 2 {
             return;
@@ -355,6 +363,36 @@ impl Engine {
             {
                 out.push(row);
             }
+        }
+    }
+
+    /// No whole command matched. A one-letter slip ("brighness 40") is
+    /// still the command; a command without its last value ("set a timer")
+    /// is listed, and Enter asks for the value instead of guessing it.
+    fn near_commands(&self, query: &Query, host: &dyn Host, out: &mut Vec<Candidate>) {
+        if let Some(fixed) = self.grammar.correct(&query.words)
+            && let Some(Hit::Command { command, intent }) = self.grammar.hit(&fixed)
+            && self.registry.validate(intent.clone()).is_ok()
+        {
+            let (intent, _) = settle(intent);
+            if let Some(mut row) = self.command_row(command, intent, NEAR, host) {
+                row.subtitle = format!("Did you mean “{}”?", fixed.join(" "));
+                out.push(row);
+            }
+            return;
+        }
+        if let Some(partial) = self.grammar.partial(&query.words) {
+            let command = partial.command;
+            out.push(Candidate {
+                title: command.title.trim_end_matches('…').to_owned(),
+                subtitle: format!("{} ↵ to type it", ask_for(&partial.slot)),
+                kind: Kind::Command,
+                icon: command.icon.clone(),
+                score: NEAR,
+                key: format!("ask:{}", command.action),
+                intent: command.intent(Default::default()),
+                alt: None,
+            });
         }
     }
 
@@ -450,6 +488,43 @@ impl Engine {
             alt: None,
         });
     }
+}
+
+/// A corrected or partial command: above `WEAK`, so the router is not
+/// asked, and under a live answer that names the same thing ("volume").
+const NEAR: f32 = 0.8;
+
+/// The question for a missing slot, as the row says it.
+pub fn ask_for(slot: &str) -> String {
+    match slot {
+        "duration" => "For how long?".into(),
+        "target" => "Which window?".into(),
+        "level" => "To what level?".into(),
+        "time" => "At what time?".into(),
+        "app" | "app_id" => "Which app?".into(),
+        "query" => "Looking for what?".into(),
+        "temperature" => "How warm, in kelvin?".into(),
+        other => format!("Which {}?", other.replace('_', " ")),
+    }
+}
+
+/// A grammar intent made explicit before it is shown. A bare timer number
+/// is minutes, and the row says so: "timer 10" is ten minutes, not ten
+/// seconds.
+fn settle(intent: Intent) -> (Intent, Option<String>) {
+    if intent.action == "timer.set"
+        && let Some(duration) = intent.text("duration")
+        && let Ok(n) = duration.trim().parse::<f64>()
+        && n.is_finite()
+        && n > 0.0
+    {
+        let shown = duration.trim().to_owned();
+        let unit = if n == 1.0 { "minute" } else { "minutes" };
+        let note = format!("{shown} {unit} · add s for seconds, as in {shown}s");
+        let intent = intent.arg("duration", format!("{shown} min"));
+        return (intent, Some(note));
+    }
+    (intent, None)
 }
 
 fn percent_encode(text: &str) -> String {

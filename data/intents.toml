@@ -175,6 +175,8 @@ patterns = [
   "(turn|crank) up volume",
   "(raise|increase) volume",
   "louder",
+  "make (it|sound|audio|music|volume|this) louder",
+  "turn (it|sound|audio|music|this) up",
 ]
 
 [[intent]]
@@ -189,6 +191,8 @@ patterns = [
   "turn down volume",
   "(lower|decrease|reduce) volume",
   "(quieter|softer)",
+  "make (it|sound|audio|music|volume|this) (quieter|softer)",
+  "turn (it|sound|audio|music|this) down",
 ]
 
 [[intent]]
@@ -319,6 +323,9 @@ patterns = [
   "(turn|switch) on (do not disturb|dnd)",
   "(enable|start) (do not disturb|dnd)",
   "(silence|mute|hide) notifications",
+  "focus mode [on]",
+  "(turn|switch) on focus mode",
+  "(enable|start|enter) focus mode",
 ]
 
 [[intent]]
@@ -332,6 +339,9 @@ patterns = [
   "(turn|switch) off (do not disturb|dnd)",
   "(disable|stop) (do not disturb|dnd)",
   "(show|unmute) notifications",
+  "focus mode off",
+  "(turn|switch) off focus mode",
+  "(disable|stop|end|exit|leave) focus mode",
 ]
 
 [[intent]]
@@ -458,7 +468,9 @@ action = "window.close"
 title = "Close Window…"
 subtitle = "Asks first"
 icon = "window-close-symbolic"
-patterns = ["close {target:rest}"]
+# "kill chrome" and "quit spotify" mean the same thing here: close it, and
+# ask first. They must never reach the router, which reads them as launch.
+patterns = ["(close|quit|kill|exit) {target:rest}"]
 
 # ── Display, power and devices ────────────────────────────────────────────
 

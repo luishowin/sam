@@ -130,8 +130,10 @@ pub fn parse_duration(text: &str) -> Result<u64, ExecError> {
         any_unit = true;
     }
     if let Some(value) = pending {
-        // A bare number means seconds, as before.
-        total += value;
+        // A bare number means minutes: nobody says "timer 10" for ten
+        // seconds, and after a unit ("1 hour 30") the next unit down is
+        // minutes too. The panel row says which it took.
+        total += value * 60.0;
         any_unit = true;
     }
     if !any_unit || !total.is_finite() || total < 1.0 {
@@ -401,6 +403,8 @@ mod tests {
         assert_eq!(parse_duration("1.5 hours").unwrap(), 5_400);
         assert_eq!(parse_duration("twenty five minutes").unwrap(), 1_500);
         assert_eq!(parse_duration("2 hrs").unwrap(), 7_200);
+        assert_eq!(parse_duration("10").unwrap(), 600, "a bare number is minutes");
+        assert_eq!(parse_duration("1 hour 30").unwrap(), 5_400);
         assert!(parse_duration("nope").is_err());
         assert!(parse_duration("0s").is_err());
     }

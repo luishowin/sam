@@ -298,6 +298,40 @@ pub struct Grammar {
     modes: Vec<ModeRule>,
 }
 
+/// A command with its last slot still to type: "set a timer", "close".
+#[derive(Debug, Clone)]
+pub struct Partial<'g> {
+    pub command: &'g Command,
+    /// The missing slot's name, such as `duration` or `target`.
+    pub slot: String,
+}
+
+/// Whether `a` is at most `max` edits from `b` (Damerau-Levenshtein).
+fn within(a: &str, b: &str, max: usize) -> bool {
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    if a.len().abs_diff(b.len()) > max {
+        return false;
+    }
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for j in 0..=b.len() {
+        d[0][j] = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1);
+            }
+        }
+    }
+    d[a.len()][b.len()] <= max
+}
+
 /// What the grammar made of a whole input.
 #[derive(Debug, Clone)]
 pub enum Hit<'g> {
@@ -449,6 +483,82 @@ impl Grammar {
         &self.commands
     }
 
+    /// The first command that `words` would match with one more value at
+    /// the end: "set timer" is `timer.set` without its duration. Only
+    /// patterns that end in a slot can be partial.
+    pub fn partial(&self, words: &[String]) -> Option<Partial<'_>> {
+        if words.is_empty() {
+            return None;
+        }
+        for command in &self.commands {
+            for pattern in &command.patterns {
+                let Some(Element::Slot { name, kind }) = pattern.elements.last() else {
+                    continue;
+                };
+                let sample = match kind {
+                    SlotKind::Rest | SlotKind::Word => "sample",
+                    SlotKind::Place => "downloads",
+                    SlotKind::Level => "50",
+                    SlotKind::Kelvin => "3000",
+                    SlotKind::OnOff => "on",
+                };
+                let mut probe = words.to_vec();
+                probe.push(sample.to_owned());
+                if pattern.matches(&probe).is_some() {
+                    return Some(Partial {
+                        command,
+                        slot: name.clone(),
+                    });
+                }
+            }
+        }
+        None
+    }
+
+    /// `words` with near-misses of the grammar's own words corrected:
+    /// "brighness 40" → "brightness 40". A word is corrected only when it is
+    /// five letters or longer, is not a word the grammar knows, and is one
+    /// edit from exactly one word it does. `None` when nothing changed.
+    pub fn correct(&self, words: &[String]) -> Option<Vec<String>> {
+        let mut vocabulary: Vec<&str> = Vec::new();
+        for command in &self.commands {
+            for pattern in &command.patterns {
+                for element in &pattern.elements {
+                    match element {
+                        Element::Word(w) => vocabulary.push(w),
+                        Element::Choice { options, .. } => {
+                            vocabulary.extend(options.iter().flatten().map(String::as_str));
+                        }
+                        Element::Slot { .. } => {}
+                    }
+                }
+            }
+        }
+        vocabulary.sort_unstable();
+        vocabulary.dedup();
+        let mut changed = false;
+        let fixed = words
+            .iter()
+            .map(|word| {
+                if word.chars().count() < 5
+                    || word.chars().any(|c| c.is_ascii_digit())
+                    || vocabulary.binary_search(&word.as_str()).is_ok()
+                {
+                    return word.clone();
+                }
+                let mut near = vocabulary.iter().filter(|v| v.len() >= 4 && within(word, v, 1));
+                match (near.next(), near.next()) {
+                    (Some(only), None) => {
+                        changed = true;
+                        (*only).to_owned()
+                    }
+                    _ => word.clone(),
+                }
+            })
+            .collect();
+        changed.then_some(fixed)
+    }
+
     /// The first rule matching all of `words`: commands before modes, in file
     /// order.
     pub fn hit(&self, words: &[String]) -> Option<Hit<'_>> {
@@ -494,6 +604,28 @@ mod tests {
             Some(Hit::Mode { mode, rest }) => format!("{mode:?}: {}", rest.join(" ")),
             None => "-".into(),
         }
+    }
+
+    #[test]
+    fn near_misses_are_corrected_and_nothing_else() {
+        let g = Grammar::core();
+        let fix = |s: &str| g.correct(&normalize(s)).map(|w| w.join(" "));
+        assert_eq!(fix("brighness 40").as_deref(), Some("brightness 40"));
+        assert_eq!(fix("bluetoth off").as_deref(), Some("bluetooth off"));
+        assert_eq!(fix("brightness 40"), None, "already right");
+        assert_eq!(fix("turn wifi of"), None, "short words are left alone");
+        assert_eq!(fix("firefox"), None, "names are not commands");
+        assert_eq!(fix("invoice 2026"), None);
+    }
+
+    #[test]
+    fn a_command_without_its_last_value_is_partial() {
+        let g = Grammar::core();
+        let partial = |s: &str| g.partial(&normalize(s)).map(|p| (p.command.action.clone(), p.slot));
+        assert_eq!(partial("set a timer"), Some(("timer.set".into(), "duration".into())));
+        assert_eq!(partial("close"), Some(("window.close".into(), "target".into())));
+        assert_eq!(partial("how many planets"), None);
+        assert_eq!(partial(""), None);
     }
 
     #[test]

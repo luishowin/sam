@@ -79,6 +79,8 @@ pub struct Panel {
     executor: Executor,
     rows: RefCell<Vec<Candidate>>,
     generation: Cell<u64>,
+    /// A router request is in flight; Enter waits for it.
+    asking: Cell<bool>,
     pending: RefCell<Option<(usize, Pending)>>,
     file_source: RefCell<Option<glib::SourceId>>,
     definition_source: RefCell<Option<glib::SourceId>>,
@@ -297,6 +299,7 @@ impl Panel {
             executor: Executor,
             rows: RefCell::new(Vec::new()),
             generation: Cell::new(0),
+            asking: Cell::new(false),
             pending: RefCell::new(None),
             file_source: RefCell::new(None),
             definition_source: RefCell::new(None),
@@ -893,7 +896,10 @@ impl Panel {
     // ---- execution ---------------------------------------------------------
 
     fn activate(self: &Rc<Self>, index: usize) {
-        let Some(mut candidate) = self.rows.borrow().get(index).cloned() else {
+        if self.asking.get() {
+            return;
+        }
+        let Some(candidate) = self.rows.borrow().get(index).cloned() else {
             return;
         };
 
@@ -906,6 +912,18 @@ impl Panel {
             return;
         }
 
+        // A command without its last value ("set a timer", "close"): keep
+        // the words, leave the cursor after them and ask. Guessing the value
+        // is exactly what the router must not do either.
+        if candidate.key.starts_with("ask:") {
+            let text = self.entry.text().trim_end().to_owned();
+            self.entry.set_text(&format!("{text} "));
+            self.entry.set_position(-1);
+            let question = candidate.subtitle.split(" ↵").next().unwrap_or_default();
+            self.say(question);
+            return;
+        }
+
         // The deterministic engine only submits to the model where it has
         // no confident row of its own: a file-search fallback, a web
         // handoff, or nothing at all. Typing itself never waits for a model.
@@ -913,17 +931,42 @@ impl Panel {
             && (candidate.key.starts_with("model:")
                 || candidate.score < sam_core::engine::WEAK
                 || matches!(candidate.kind, Kind::Search | Kind::Site));
-        if model_origin && !candidate.key.starts_with("model:") {
-            let text = self.entry.text().to_string();
-            match self.world.needle_reply(&text) {
-                NeedleReply::Candidate(model) => candidate = model,
-                NeedleReply::Clarify(slot) => {
-                    self.say(&format!("Which {slot}?"));
+        if model_origin
+            && !candidate.key.starts_with("model:")
+            && let Some(ask) = self.world.needle_ask(&self.entry.text())
+        {
+            // The wait happens on a worker thread: the panel keeps drawing,
+            // and a reply that arrives after the text changed is dropped.
+            let panel = self.clone();
+            let generation = self.generation.get();
+            self.asking.set(true);
+            self.say("Asking the local router…");
+            glib::spawn_future_local(async move {
+                let sent = gio::spawn_blocking(move || ask.send()).await;
+                panel.asking.set(false);
+                if panel.generation.get() != generation || !panel.window.is_visible() {
                     return;
                 }
-                NeedleReply::No => {}
-            }
+                let reply = match sent {
+                    Ok((text, call)) => panel.world.needle_answer(&text, call),
+                    Err(_) => NeedleReply::No,
+                };
+                match reply {
+                    NeedleReply::Candidate(model) => panel.decide(index, model),
+                    NeedleReply::Clarify(slot) => panel.say(&format!("Which {slot}?")),
+                    NeedleReply::No => {
+                        panel.say(FOOTER_IDLE);
+                        panel.decide(index, candidate);
+                    }
+                }
+            });
+            return;
         }
+        self.decide(index, candidate);
+    }
+
+    /// Validate, ask policy, and run or ask for confirmation.
+    fn decide(self: &Rc<Self>, index: usize, candidate: Candidate) {
         let origin = if candidate.key.starts_with("model:") {
             Origin::Model
         } else {

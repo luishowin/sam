@@ -16,6 +16,7 @@ pub mod log;
 pub mod paths;
 pub mod probes;
 pub mod projects;
+pub mod real_use;
 pub mod screenshot;
 pub mod setup;
 pub mod system;

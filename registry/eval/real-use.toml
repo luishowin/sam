@@ -1,0 +1,170 @@
+# Real-use phrasing, frozen. Every query here once went wrong on a real
+# machine (docs/next-steps.md, triage of 0.4.0), or is the right answer's
+# closest neighbour. The top row must be the one expected.
+#
+#   expect = "web"             the web handoff
+#   expect = "ask:<action>"    the command, asking for its missing value
+#   expect = "file"            a file or folder row
+#   expect = "<action>"        that action, with `args` if given
+#
+# `live = true` cases need this machine's files and run only in `sam eval`.
+# Run with: cargo test -p sam-linux --test real_use   (or: sam eval)
+
+# ── Keywords inside sentences about something else ──────────────────────
+
+[[case]]
+query = "how many planets are in the solar system"
+expect = "web"
+
+[[case]]
+query = "what time is it in tokyo"
+expect = "web"
+
+[[case]]
+query = "who won the election"
+expect = "web"
+
+[[case]]
+query = "screenshot from yesterday"
+expect = "file"
+live = true
+
+# The neighbours that must still answer.
+
+[[case]]
+query = "what time is it"
+expect = "info.copy"
+args = { title = "Time & Date" }
+
+[[case]]
+query = "what desktop am i running"
+expect = "info.copy"
+args = { title = "System" }
+
+[[case]]
+query = "what is my ip address"
+expect = "info.copy"
+args = { title = "Network" }
+
+[[case]]
+query = "how much ram do i have"
+expect = "info.copy"
+args = { title = "Memory" }
+
+[[case]]
+query = "how full is my disk"
+expect = "info.copy"
+args = { title = "Disk" }
+
+# ── Sentences that only matched a file's contents ───────────────────────
+
+[[case]]
+query = "make it quieter"
+expect = "audio.volume"
+args = { direction = "down" }
+
+[[case]]
+query = "why is my laptop slow"
+expect = "info.copy"
+args = { title = "Processes" }
+
+[[case]]
+query = "is my computer updated"
+expect = "web"
+
+# ── Grammar gaps ────────────────────────────────────────────────────────
+
+[[case]]
+query = "how long has my laptop been on"
+expect = "info.copy"
+args = { title = "Uptime" }
+
+[[case]]
+query = "how long has this computer been on"
+expect = "info.copy"
+args = { title = "Uptime" }
+
+[[case]]
+query = "set a timer"
+expect = "ask:timer.set"
+
+[[case]]
+query = "close"
+expect = "ask:window.close"
+
+[[case]]
+query = "brighness 40"
+expect = "display.brightness_set"
+args = { level = 40 }
+
+[[case]]
+query = "bluetoth off"
+expect = "bluetooth.set"
+args = { state = "off" }
+
+[[case]]
+query = "turn wifi of"
+expect = "wifi.set"
+args = { state = "off" }
+
+# ── Precedence ──────────────────────────────────────────────────────────
+
+[[case]]
+query = "focus mode"
+expect = "notifications.dnd"
+args = { state = "on" }
+
+[[case]]
+query = "focus mode off"
+expect = "notifications.dnd"
+args = { state = "off" }
+
+[[case]]
+query = "focus firefox"
+expect = "window.activate"
+args = { target = "firefox" }
+
+# ── Polarity: closing is never launching ───────────────────────────────
+
+[[case]]
+query = "kill chrome"
+expect = "window.close"
+args = { target = "chrome" }
+
+[[case]]
+query = "quit spotify"
+expect = "window.close"
+args = { target = "spotify" }
+
+# ── Units ───────────────────────────────────────────────────────────────
+
+[[case]]
+query = "timer 10"
+expect = "timer.set"
+args = { duration = "10 min" }
+
+[[case]]
+query = "timer 90s"
+expect = "timer.set"
+args = { duration = "90s" }
+
+# ── Canonical commands that must not move ───────────────────────────────
+
+[[case]]
+query = "volume 30"
+expect = "audio.volume_set"
+args = { level = 30 }
+
+[[case]]
+query = "turn off bluetooth"
+expect = "bluetooth.set"
+args = { state = "off" }
+
+[[case]]
+query = "minimise firefox"
+expect = "window.minimize"
+args = { target = "firefox" }
+
+[[case]]
+query = "lock my computer"
+expect = "system.lock"

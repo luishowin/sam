@@ -26,6 +26,7 @@ struct Reply {
     error: Option<String>,
 }
 
+#[derive(Clone)]
 pub struct Needle {
     socket: PathBuf,
 }
@@ -84,10 +85,13 @@ impl Needle {
     }
 }
 
+/// The date, not the time: the sidecar primes the model once per distinct
+/// system text and tool set, so a clock in here would make every minute a
+/// cold start. No tool takes a time of day from this fact.
 fn system_fact() -> String {
     let now = glib::DateTime::now_local()
         .ok()
-        .and_then(|dt| dt.format("%Y-%m-%d %a %H:%M").ok())
+        .and_then(|dt| dt.format("%Y-%m-%d %a").ok())
         .map(|s| s.to_string())
         .unwrap_or_default();
     format!("date: {now}; locale: en-GB")

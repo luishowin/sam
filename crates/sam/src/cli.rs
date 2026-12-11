@@ -188,6 +188,53 @@ pub fn query(args: &[String]) -> ExitCode {
     }
 }
 
+/// `sam eval`: the frozen real-use set through everything `sam run` uses
+/// (files, apps, the router when the top row is weak), without running
+/// anything. Exits non-zero on any miss.
+pub fn eval(args: &[String]) -> ExitCode {
+    let use_needle = !flag(args, "--no-needle");
+    let world = World::new();
+    world.projects.refresh_now();
+    let cases = sam_linux::real_use::cases();
+    let (mut failed, mut asked) = (0, 0);
+    for case in &cases {
+        let started = Instant::now();
+        let timed = search_all(&world, &case.query);
+        let rows = world.panel_rows(&timed.results, 8);
+        let mut top = rows.first().cloned();
+        let weak = top.as_ref().is_none_or(|c| {
+            c.score < sam_core::engine::WEAK || matches!(c.kind, Kind::Search | Kind::Site)
+        });
+        let mut via = "";
+        if use_needle && weak {
+            asked += 1;
+            if let NeedleReply::Candidate(model) = world.needle_reply(&case.query) {
+                top = Some(model);
+                via = " · needle";
+            }
+        }
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        match sam_linux::real_use::check(case, top.as_ref()) {
+            Ok(()) => println!("  ok    {:<44} {:>6.0} ms{via}", case.query, ms),
+            Err(got) => {
+                failed += 1;
+                println!("  MISS  {:<44} {:>6.0} ms{via}", case.query, ms);
+                println!("        expected {}, got {got}", case.expect);
+            }
+        }
+    }
+    println!(
+        "\n{} of {} as expected · the router was asked {asked} times",
+        cases.len() - failed,
+        cases.len()
+    );
+    if failed == 0 {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    }
+}
+
 pub fn run(args: &[String]) -> ExitCode {
     let pick = match option::<usize>(args, "--pick") {
         Ok(p) => p.unwrap_or(1),
@@ -225,6 +272,11 @@ pub fn run(args: &[String]) -> ExitCode {
         eprintln!("sam: nothing matched {text:?}");
         return ExitCode::from(NOTHING);
     };
+    if row.key.starts_with("ask:") {
+        let question = row.subtitle.split(" ↵").next().unwrap_or_default();
+        eprintln!("sam: {}: {question}", row.title);
+        return ExitCode::from(NOTHING);
+    }
     println!("row:      {} ({})", row.title, row.kind.label());
     println!("intent:   {}", row.intent);
     let validated = match Registry::core().validate(row.intent.clone()) {

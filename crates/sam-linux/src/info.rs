@@ -218,6 +218,12 @@ const TOPICS: &[Topic] = &[
             "cpu consumers",
             "busy processes",
             "what is running",
+            "why is computer slow",
+            "why is laptop slow",
+            "why is it slow",
+            "why so slow",
+            "what is slowing computer",
+            "what is slowing laptop",
         ],
     },
     Topic {
@@ -351,6 +357,13 @@ const TOPICS: &[Topic] = &[
             "how long has this computer been on",
             "how long has this machine been on",
             "how long has it been on",
+            "how long has computer been on",
+            "how long has laptop been on",
+            "how long been on",
+            "how long has been running",
+            "how long since boot",
+            "when did computer boot",
+            "when did laptop boot",
             "when did boot",
             "last boot",
             "boot time",
@@ -391,8 +404,34 @@ struct Answer {
     copy: String,
 }
 
+/// Words that carry no subject of their own in a question about this
+/// computer: "how *much* ram *do i have*", "*is* wifi *on*". Anything else
+/// in the query has to be explained by the alias, or the alias only matched
+/// a keyword in a sentence about something else.
+const GLUE: &[&str] = &[
+    "what", "which", "how", "is", "are", "am", "was", "were", "be", "been", "it", "this",
+    "that", "there", "do", "does", "did", "have", "has", "had", "of", "on", "in", "at",
+    "for", "with", "much", "many", "right", "current", "currently", "check", "show", "tell",
+    "about", "using", "get", "see", "know", "let", "us", "any", "up", "so", "here", "now",
+    "level", "status", "info", "computer", "laptop", "pc", "machine", "mine", "free",
+];
+
+/// Below the web handoff (0.34): an alias that matched one keyword in a
+/// sentence it does not explain is a hint, not the answer.
+const PARTIAL: f32 = 0.3;
+
+/// A word matches an alias part exactly, or as its plural.
+fn word_is(word: &str, part: &str) -> bool {
+    word == part
+        || word
+            .strip_prefix(part)
+            .is_some_and(|rest| matches!(rest, "s" | "es"))
+}
+
 /// How well `words` names one of `aliases`. The aliases are already
-/// normalised, so a whole question can match exactly.
+/// normalised, so a whole question can match exactly. A match that leaves
+/// content words unexplained ("how many planets are in the solar
+/// *system*") scores [`PARTIAL`].
 fn phrase_score(words: &[String], aliases: &[&str]) -> f32 {
     let mut best = 0.0f32;
     for alias in aliases {
@@ -400,25 +439,41 @@ fn phrase_score(words: &[String], aliases: &[&str]) -> f32 {
         if parts.is_empty() {
             continue;
         }
-        let score = if words.len() == parts.len()
+        let mut used = vec![false; words.len()];
+        let tier = if words.len() == parts.len()
             && words.iter().zip(parts.iter()).all(|(w, p)| w.as_str() == *p)
         {
+            used.iter_mut().for_each(|u| *u = true);
             1.0
-        } else if parts.len() > 1
-            && words
-                .windows(parts.len())
-                .any(|window| window.iter().zip(parts.iter()).all(|(w, p)| w.as_str() == *p))
+        } else if let Some(start) = (parts.len() > 1)
+            .then(|| {
+                words.windows(parts.len()).position(|window| {
+                    window.iter().zip(parts.iter()).all(|(w, p)| w.as_str() == *p)
+                })
+            })
+            .flatten()
         {
+            used[start..start + parts.len()].iter_mut().for_each(|u| *u = true);
             0.97
-        } else if parts
-            .iter()
-            .all(|p| words.iter().any(|w| w.as_str() == *p || w.starts_with(*p)))
-        {
+        } else if parts.iter().all(|p| {
+            words
+                .iter()
+                .position(|w| word_is(w, p))
+                .map(|i| used[i] = true)
+                .is_some()
+        }) {
             if parts.len() == 1 { 0.82 } else { 0.91 }
         } else {
             0.0
         };
-        best = best.max(score);
+        if tier == 0.0 {
+            continue;
+        }
+        let explained = words
+            .iter()
+            .zip(&used)
+            .all(|(w, used)| *used || GLUE.contains(&w.as_str()));
+        best = best.max(if explained { tier } else { PARTIAL });
     }
     best
 }
@@ -1098,10 +1153,16 @@ fn uptime_answer() -> Option<Answer> {
     let days = (seconds / 86_400.0).floor() as u64;
     let hours = ((seconds % 86_400.0) / 3_600.0).floor() as u64;
     let minutes = ((seconds % 3_600.0) / 60.0).floor() as u64;
+    let plural = |n: u64, unit: &str| format!("{n} {unit}{}", if n == 1 { "" } else { "s" });
     let line = if days > 0 {
-        format!("{days} days, {hours} hours, {minutes} minutes")
+        format!(
+            "{}, {}, {}",
+            plural(days, "day"),
+            plural(hours, "hour"),
+            plural(minutes, "minute")
+        )
     } else {
-        format!("{hours} hours, {minutes} minutes")
+        format!("{}, {}", plural(hours, "hour"), plural(minutes, "minute"))
     };
     Some(Answer {
         title: format!("Uptime: {line}"),
@@ -1189,7 +1250,7 @@ impl Provider for SystemInfo {
         let mut scored: Vec<(f32, &Topic)> = TOPICS
             .iter()
             .map(|topic| (score(query, topic), topic))
-            .filter(|(score, _)| *score >= 0.8)
+            .filter(|(score, _)| *score >= PARTIAL)
             .collect();
         scored.sort_by(|a, b| b.0.total_cmp(&a.0));
         for (score, topic) in scored {
@@ -1511,7 +1572,7 @@ fn panel_rows(words: &[String], generic: bool) -> Vec<(&'static Panel, f32)> {
         .iter()
         .filter_map(|panel| {
             let score = phrase_score(words, panel.aliases);
-            if score < 0.8 {
+            if score < PARTIAL {
                 return None;
             }
             // A panel whose own title matches ("Displays" for "display",
