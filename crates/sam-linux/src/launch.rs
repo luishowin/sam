@@ -1,7 +1,6 @@
 //! Starting things (§10). Everything SAM starts gets a systemd scope of its
 //! own (F9), so restarting SAM never takes an app with it.
 
-use std::path::Path;
 
 use gio::prelude::*;
 use gio_unix::prelude::*;
@@ -132,20 +131,6 @@ pub(crate) fn uri(uri: &str, ctx: &gio::AppLaunchContext) -> Result<(), ExecErro
     }
 }
 
-/// Opens a link with the application registered for its scheme, such as
-/// OpenCode for `opencode://…` (F25), in a scope of its own.
-pub(crate) fn scheme(uri: &str, ctx: &gio::AppLaunchContext) -> Result<(), ExecError> {
-    let scheme = uri
-        .split(':')
-        .next()
-        .unwrap_or_default()
-        .to_ascii_lowercase();
-    let app_id = gio::AppInfo::default_for_uri_scheme(&scheme)
-        .and_then(|a| a.id())
-        .ok_or_else(|| ExecError("no application here opens that kind of link".into()))?;
-    app(&app_id, &[uri], ctx)
-}
-
 /// A `file://` URI whose target exists. Virtual locations (`trash:///`,
 /// `recent:///`) have no target to check and pass through.
 fn existing_file(uri: &str) -> Result<(), ExecError> {
@@ -185,40 +170,6 @@ pub(crate) fn reveal(uri: &str, ctx: &gio::AppLaunchContext) -> Result<(), ExecE
     )
     .map(|_| ())
     .map_err(|e| ExecError(e.to_string()))
-}
-
-/// Runs `argv` with the launch context's environment (the activation token
-/// among it), in a scope of its own.
-pub(crate) fn spawn(
-    argv: &[&str],
-    scope_as: &str,
-    ctx: &gio::AppLaunchContext,
-) -> Result<(), ExecError> {
-    let token = ctx
-        .startup_notify_id(None::<&gio::AppInfo>, &[])
-        .map(|t| t.to_string());
-    let mut env: Vec<String> = std::env::vars()
-        .filter(|(k, _)| k != "XDG_ACTIVATION_TOKEN" && k != "DESKTOP_STARTUP_ID")
-        .map(|(k, v)| format!("{k}={v}"))
-        .collect();
-    if let Some(token) = token {
-        env.push(format!("XDG_ACTIVATION_TOKEN={token}"));
-        env.push(format!("DESKTOP_STARTUP_ID={token}"));
-    }
-    let argv: Vec<&Path> = argv.iter().map(Path::new).collect();
-    let envp: Vec<&Path> = env.iter().map(Path::new).collect();
-    // Without DO_NOT_REAP_CHILD GLib double-forks: no zombie, and the pid is
-    // the program's own.
-    let pid = glib::spawn_async(
-        None::<&Path>,
-        &argv,
-        &envp,
-        glib::SpawnFlags::SEARCH_PATH,
-        None,
-    )
-    .map_err(|e| ExecError(e.to_string()))?;
-    move_to_scope(scope_as, pid.0);
-    Ok(())
 }
 
 /// Opens the first installed terminal found, in its own scope.

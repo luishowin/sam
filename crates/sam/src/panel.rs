@@ -39,7 +39,6 @@ const CARD_RADIUS: f64 = 20.0;
 const TOP: i32 = 10;
 const GAP: i32 = 8;
 const ROWS: usize = 8;
-const ROW_HEIGHT: i32 = 44;
 const FILE_DELAY: Duration = Duration::from_millis(80);
 /// A single word waits this long before the dictionary is asked. Typing
 /// normally never touches it.
@@ -1605,9 +1604,6 @@ fn format_remaining(seconds: u64) -> String {
         format!("{m:02}:{s:02}")
     }
 }
-
-/// The little bits the panel needs to keep alive.
-pub fn keep(_: &Rc<Panel>) {}
 
 #[cfg(test)]
 mod tests {

@@ -46,10 +46,6 @@ impl Needle {
         Needle { socket }
     }
 
-    pub fn socket(&self) -> &std::path::Path {
-        &self.socket
-    }
-
     /// Ask for one call. `None` means no usable proposal: missing sidecar,
     /// timeout, malformed reply, or `[]`.
     pub fn propose(&self, query: &str, tools_json: &str, fingerprint: &str) -> Option<Call> {

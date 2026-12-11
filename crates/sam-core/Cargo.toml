@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
 
 # Nothing in here may reach the operating system. The list below is held to an
 # allowlist by tests/purity.rs — adding a dependency means changing §0 first.

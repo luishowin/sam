@@ -20,6 +20,11 @@
 - **`sam eval`** and `registry/eval/real-use.toml`: the 0.4.0 triage queries as a frozen set, also
   run by `cargo test -p sam-linux --test real_use`.
 - **Uptime** says "1 day", not "1 days".
+- **App icon**: the white tile has GNOME's margin and rounded corners instead of filling the
+  whole square; the PNG, the design copy and the site favicon follow.
+- **Clean-up**: removed dead code (unused launch helpers, frame stats, row states, CSS), the empty
+  `examples/` placeholder and an unreferenced mockup; `tests/README.md` is now `docs/testing.md`.
+  The workspace builds without warnings.
 
 - **App icon**: a new pixel-letter SAM logo (`#6E7AFF` S, `#546685` AM, white tile) replaces the
   SAM SEE photo icon. It is used in the scalable and 512 px icons, `docs/design/app-icon.svg` and

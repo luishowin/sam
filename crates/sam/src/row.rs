@@ -7,8 +7,6 @@ use sam_core::rank::Candidate;
 
 pub struct Row {
     pub widget: gtk::ListBoxRow,
-    subtitle: gtk::Label,
-    original_subtitle: String,
 }
 
 fn icon(spec: &str) -> gtk::Widget {
@@ -74,34 +72,6 @@ impl Row {
             .build();
         // Tooltips carry no em-dashes (Luis, 0.0.45).
         widget.set_tooltip_text(Some(&c.title.replace('—', "-")));
-        Row {
-            widget,
-            subtitle,
-            original_subtitle: c.subtitle.clone(),
-        }
-    }
-
-    /// A row left over from the previous file search, shown dimmed until the
-    /// new results replace it. It cannot be selected or run.
-    pub fn held(c: &Candidate) -> Row {
-        let row = Row::new(c);
-        row.widget.set_selectable(false);
-        row.widget.set_activatable(false);
-        row.widget.add_css_class("sam-held");
-        row
-    }
-
-    /// The row asks before running: its subtitle says how to answer.
-    pub fn ask(&self, question: &str) {
-        self.widget.add_css_class("sam-confirm");
-        self.subtitle.set_label(question);
-        self.subtitle.set_visible(true);
-    }
-
-    pub fn unask(&self) {
-        self.widget.remove_css_class("sam-confirm");
-        self.subtitle.set_label(&self.original_subtitle);
-        self.subtitle
-            .set_visible(!self.original_subtitle.is_empty());
+        Row { widget }
     }
 }

@@ -434,6 +434,7 @@ pub fn entry(word: &str) -> Result<Entry, String> {
     Ok(make_entry(headword, senses, sounds(), origins()))
 }
 
+#[cfg(test)]
 fn preview_in(dir: &Path, word: &str) -> Option<Preview> {
     let dictionary = Dictionary::open_dir(dir).ok()?;
     let (headword, senses) = resolve_with(&dictionary, word).ok()?;
@@ -445,6 +446,7 @@ fn preview_in(dir: &Path, word: &str) -> Option<Preview> {
     })
 }
 
+#[cfg(test)]
 fn entry_in(dir: &Path, word: &str) -> Result<Entry, String> {
     let dictionary = Dictionary::open_dir(dir)?;
     let (headword, senses) = resolve_with(&dictionary, word)?;

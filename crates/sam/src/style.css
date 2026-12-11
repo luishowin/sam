@@ -112,15 +112,6 @@ entry.sam-entry selection {
   opacity: 0.75;
 }
 
-.sam-error {
-  color: var(--error-color);
-}
-
-.sam-warn {
-  color: var(--warning-color);
-  opacity: 1;
-}
-
 /* The live timer card: a large countdown, one line of context, one button. */
 .sam-timer-clock {
   font-size: 46px;
