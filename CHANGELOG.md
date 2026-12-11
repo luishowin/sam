@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **App icon**: a new pixel-letter SAM logo (`#6E7AFF` S, `#546685` AM, white tile) replaces the
+  SAM SEE photo icon. It is used in the scalable and 512 px icons, `docs/design/app-icon.svg` and
+  the project site.
+- **Project site**: `site/`, a one-page guide to what Sam does, how it works and where it is
+  going, published to GitHub Pages by `.github/workflows/pages.yml`.
+
 ## 0.4.0 — 2026-11-24
 
 - **Offline UK-English dictionary**: a bundled Wiktionary extract behind `dictionary.lookup`,

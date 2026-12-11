@@ -7,6 +7,7 @@ out/
 # Dependency directories
 node_modules/
 vendor/
+!site/vendor/
 .venv/
 venv/
 __pycache__/

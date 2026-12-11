@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en-GB" data-sprite-playground>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sam — the search bar that knows your computer</title>
+<meta name="description" content="Sam is a local, deterministic search and action engine for the desktop: files, apps, settings, system state and fixed actions, with an optional on-device router. What it does, how to use it, how it works and where it is going.">
+<meta name="theme-color" content="#161617">
+<link rel="icon" href="assets/sam-logo.svg" type="image/svg+xml">
+<link rel="icon" href="assets/sam-icon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/sam-icon.png">
+<link rel="stylesheet" href="vendor/sprite/sprite.css">
+<style>
+:root{
+  --bg:#161617; --canvas:#1d1d1f; --pill:#000; --card:#0b0b0c; --line:#2f2f33; --line-2:#3d3d42;
+  --text:#f2f2f4; --text-2:#b4b4bb; --text-3:#7d7d86;
+  --blue:#8ab4f8; --blue-ink:#a8c7fa; --orange:#6E7AFF; --red:#e2503b;
+  --good:#0aac23; --warn:#fbb315; --serious:#f18a59; --crit:#dc3c3d;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --r-pill:999px; --r-card:28px; --r-row:18px;
+  --max:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+a{color:var(--blue-ink);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:#fff}
+code,kbd,.mono{font-family:var(--mono);font-size:.88em}
+code{color:var(--blue-ink)}
+kbd{display:inline-block;min-width:1.9em;padding:.12em .5em;border:1px solid var(--line-2);border-bottom-width:2px;border-radius:7px;background:#111;color:var(--text);text-align:center;line-height:1.5}
+h1,h2,h3{line-height:1.15;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(1.7rem,3.2vw,2.4rem);font-weight:650}
+h3{font-size:1.06rem;font-weight:620;letter-spacing:-.01em}
+p{margin:0}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+section{padding:96px 0 0}
+.eyebrow{font:500 .78rem/1 var(--mono);color:var(--text-3);text-transform:uppercase;letter-spacing:.12em;margin-bottom:14px}
+.lede{color:var(--text-2);font-size:1.08rem;max-width:68ch;margin-top:14px}
+.muted{color:var(--text-3)}
+
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid #222225}
+nav .wrap{display:flex;align-items:center;gap:22px;height:58px}
+.brand{display:flex;align-items:center;text-decoration:none}
+.logo-mark{display:block;height:20px;width:auto;shape-rendering:crispEdges}
+nav ul{display:flex;gap:4px;list-style:none;margin:0 0 0 auto;padding:0;overflow-x:auto;scrollbar-width:none}
+nav ul a{display:block;padding:7px 12px;border-radius:var(--r-pill);color:var(--text-2);text-decoration:none;font-size:.9rem;white-space:nowrap}
+nav ul a:hover{background:#26262a;color:var(--text)}
+@media (max-width:760px){nav ul{display:none}}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border:1px solid var(--line-2);border-radius:var(--r-pill);font-size:.84rem;color:var(--text-2);background:#111113;white-space:nowrap}
+.chip.blue{border-color:#4a6a9c;color:var(--blue-ink);background:#0f1724}
+.chip svg{width:14px;height:14px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+
+/* hero */
+.hero{padding:72px 0 0}
+.hero-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:40px;align-items:center}
+@media (max-width:880px){.hero-grid{grid-template-columns:1fr}.hero-sprite{display:none}}
+.hero h1{font-size:clamp(2rem,4.4vw,3.3rem);font-weight:700;letter-spacing:-.03em}
+.hero h1 span{color:var(--orange)}
+.hero .lede{font-size:1.18rem}
+.hero .chips{margin-top:26px}
+.sprite-character{--sprite-line:#E6E9EC}
+.hero-sprite{justify-self:center;display:flex;flex-direction:column;align-items:center;gap:0}
+.hero-sprite .sprite-character{width:190px;height:229px}
+.hero-sprite .floor{width:170px;height:14px;border-radius:50%;background:radial-gradient(closest-side,#000a,transparent);margin-top:-6px}
+.hero-sprite .mood-label{margin-top:14px;font:.78rem var(--mono);color:var(--text-3)}
+.hero .logo-mark{height:clamp(56px,9vw,92px);margin-bottom:26px}
+.pose{display:block;width:64px;height:77px;flex:none}
+
+.bar{margin-top:40px;background:var(--pill);border:1px solid var(--line-2);border-radius:var(--r-pill);height:70px;display:flex;align-items:center;padding:0 12px 0 34px;gap:12px;box-shadow:0 1px 0 #ffffff08 inset,0 24px 60px -30px #000}
+.bar .typed{flex:1;font-size:1.45rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .typed .ghost{color:#5f5f66}
+.caret{display:inline-block;width:2px;height:1.25em;background:var(--text);vertical-align:-.2em;margin-left:1px;animation:blink 1.05s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bar .mic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:var(--text);flex:none}
+.bar .mic svg{width:22px;height:22px}
+.result{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:16px 22px;display:flex;align-items:center;gap:16px;min-height:76px;transition:opacity .2s}
+.result .kind{font:500 .72rem/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);width:96px;flex:none}
+.result .title{font-weight:600;font-size:1.05rem}
+.result .sub{color:var(--text-2);font-size:.9rem}
+.result .act{margin-left:auto;font:.8rem var(--mono);color:var(--blue-ink);text-align:right;flex:none;max-width:44%}
+@media (max-width:640px){.result{flex-wrap:wrap}.result .act{margin-left:0;max-width:none;text-align:left}.result .kind{width:auto}}
+
+/* cards & grids */
+.grid{display:grid;gap:16px}
+.g3{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.card{background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-card);padding:24px}
+.card h3{display:flex;align-items:center;gap:10px}
+.card h3 .ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:#0f1724;color:var(--blue-ink)}
+.card h3 .ico svg{width:17px;height:17px}
+.card p{color:var(--text-2);font-size:.95rem;margin-top:8px}
+
+/* cheat sheet */
+.finder{margin-top:30px;background:var(--pill);border:1px solid var(--line-2);border-radius:var(--r-pill);height:58px;display:flex;align-items:center;padding:0 22px;gap:12px;max-width:640px}
+.finder svg{width:20px;height:20px;color:var(--text-3);flex:none}
+.finder input{flex:1;background:none;border:0;outline:0;color:var(--text);font:1.08rem var(--sans)}
+.finder input::placeholder{color:#5f5f66}
+.finder:focus-within{border-color:#5b7fb8;box-shadow:0 0 0 3px #8ab4f81f}
+.count{font:.8rem var(--mono);color:var(--text-3);white-space:nowrap}
+@media (max-width:520px){.count{display:none}}
+.sheet{margin-top:30px;display:flex;flex-direction:column;gap:40px;max-width:900px}
+table.cheat{width:100%;border-collapse:collapse;font-size:.95rem}
+table.cheat caption{caption-side:top;text-align:left;font-weight:620;font-size:1.06rem;letter-spacing:-.01em;padding-bottom:14px}
+table.cheat caption .cap{display:flex;align-items:center;gap:10px}
+table.cheat caption .ico{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:#0f1724;color:var(--blue-ink)}
+table.cheat caption .ico svg{width:17px;height:17px}
+table.cheat thead th{font:500 .7rem/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--text-3);text-align:left;padding:0 0 10px;border-bottom:1px solid var(--line-2)}
+table.cheat td{padding:9px 0;border-bottom:1px solid #26262a;vertical-align:middle;color:var(--text-2)}
+table.cheat + table.cheat thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+table.cheat + table.cheat tbody tr:first-child td{border-top:1px solid var(--line-2)}
+table.cheat td.qs{width:44%;padding-right:20px}
+table.cheat .q{display:inline-block;margin:2px 6px 2px 0;font-family:var(--mono);font-size:.84rem;color:var(--text);background:#000;border:1px solid var(--line-2);border-radius:var(--r-pill);padding:3px 13px;white-space:nowrap}
+table.cheat tfoot td{border-bottom:0;padding-top:12px;font-size:.85rem;color:var(--text-3)}
+table.cheat tr.hide,table.cheat.hide{display:none}
+table.cheat th,table.cheat td{border-left:1px solid var(--line-2);border-right:1px solid var(--line-2)}
+table.cheat thead th{padding:10px 16px;border-top:1px solid var(--line-2)}
+table.cheat td{padding-left:16px;padding-right:16px}
+table.cheat td.qs{padding-right:16px}
+table.cheat tfoot td{border-left:0;border-right:0;padding-left:0}
+table.cheat + table.cheat tbody tr:first-child td{border-top:1px solid var(--line-2)}
+@media (max-width:620px){table.cheat th,table.cheat td{border-left:0!important;border-right:0!important;padding-left:0!important;padding-right:0!important}table.cheat td.qs{width:auto}table.cheat thead{display:none}table.cheat tbody tr{display:grid;gap:6px;padding:10px 0;border-bottom:1px solid #26262a}table.cheat tbody td{border:0;padding:0}}
+.empty{display:none;align-items:center;gap:18px;margin-top:22px;color:var(--text-2)}
+.empty .pose{width:80px;height:96px}
+.empty.show{display:flex}
+
+/* keys */
+.keys{display:grid;grid-template-columns:auto 1fr;gap:12px 22px;align-items:center;margin-top:14px}
+.keys dt{white-space:nowrap}
+.keys dd{margin:0;color:var(--text-2);font-size:.95rem}
+.cli{margin-top:14px;display:flex;flex-direction:column;gap:2px}
+.cli div{display:grid;grid-template-columns:minmax(190px,auto) 1fr;gap:16px;padding:7px 0;border-bottom:1px solid #26262a;font-size:.92rem}
+.cli div:last-child{border-bottom:0}
+.cli code{color:var(--text)}
+.cli span{color:var(--text-2)}
+@media (max-width:560px){.cli div{grid-template-columns:1fr;gap:2px}}
+
+/* pipeline */
+.flow{margin-top:34px;display:grid;grid-template-columns:repeat(5,1fr);gap:0;align-items:stretch}
+@media (max-width:900px){.flow{grid-template-columns:1fr}}
+.step{position:relative;background:var(--canvas);border:1px solid var(--line);border-radius:22px;padding:18px 18px 20px;margin:0 9px}
+@media (max-width:900px){.step{margin:9px 0}}
+.step:not(:last-child)::after{content:"";position:absolute;right:-15px;top:50%;width:12px;height:12px;border-top:2px solid var(--line-2);border-right:2px solid var(--line-2);transform:translateY(-50%) rotate(45deg)}
+@media (max-width:900px){.step:not(:last-child)::after{right:auto;left:50%;top:auto;bottom:-13px;transform:translateX(-50%) rotate(135deg)}}
+.step .t{font:600 .72rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text-3)}
+.step h3{margin-top:10px}
+.step p{color:var(--text-2);font-size:.88rem;margin-top:6px}
+.step .ms{margin-top:12px;font:.78rem var(--mono);color:var(--blue-ink)}
+.step.off{border-style:dashed;background:transparent}
+.step.off .ms{color:var(--text-3)}
+.rule{margin-top:26px;display:flex;gap:16px;align-items:center;background:#0f1724;border:1px solid #2c4166;border-radius:22px;padding:18px 22px}
+.rule strong{color:var(--blue-ink)}
+.rule p{color:var(--text-2)}
+.crates{margin-top:16px}
+.crates .card{padding:20px}
+.crates code{font-size:.9rem;color:var(--text)}
+
+/* roadmap */
+.status{display:inline-flex;align-items:center;gap:6px;font:600 .72rem/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 10px;border-radius:var(--r-pill);white-space:nowrap}
+.status::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.s-done{color:#7be08a;background:#0aac2318}
+.s-part{color:var(--warn);background:#fbb31518}
+.s-none{color:var(--text-3);background:#ffffff0a}
+.s-next{color:var(--blue-ink);background:#8ab4f81c}
+.phases{margin-top:30px;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.phases .card{padding:6px 22px}
+.phases h3{padding:18px 0 6px}
+.ph{display:grid;grid-template-columns:52px 1fr auto;gap:14px;align-items:start;padding:12px 0;border-top:1px solid #26262a}
+.ph .id{font:600 .82rem var(--mono);color:var(--text-3);padding-top:2px}
+.ph .what{font-size:.93rem}
+.ph .what small{display:block;color:var(--text-3);font-size:.82rem;margin-top:2px;line-height:1.45}
+.next{margin-top:16px}
+.next ol{margin:14px 0 0;padding:0;list-style:none;counter-reset:n -1;display:grid;gap:10px}
+.next li{counter-increment:n;display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start}
+.next li::before{content:"P" counter(n);font:600 .82rem var(--mono);color:var(--blue-ink);background:#8ab4f81c;border-radius:10px;text-align:center;padding:5px 0}
+.next li b{font-weight:620}
+.next li span{color:var(--text-2);font-size:.93rem}
+
+/* models */
+.needle{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:30px}
+@media (max-width:860px){.needle{grid-template-columns:1fr}}
+.stat-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.stat{background:#000;border:1px solid var(--line);border-radius:18px;padding:14px 16px}
+.stat .v{font-size:1.7rem;font-weight:680;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:.95rem;color:var(--text-3);font-weight:500}
+.stat .k{font-size:.8rem;color:var(--text-3);margin-top:2px;line-height:1.35}
+.bars{margin-top:16px;display:grid;gap:12px}
+.bars .lbl{display:flex;justify-content:space-between;font-size:.86rem;color:var(--text-2);margin-bottom:5px}
+.bars .lbl b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.track{display:flex;flex-direction:column;gap:3px}
+.track i{display:block;height:8px;border-radius:0 4px 4px 0;background:#3d3d42;position:relative}
+.track i.t{background:var(--blue)}
+.legend{display:flex;gap:16px;font-size:.8rem;color:var(--text-3);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:8px;border-radius:2px;display:inline-block}
+
+.heat-wrap{margin-top:16px;overflow-x:auto;border:1px solid var(--line);border-radius:22px;background:#000}
+table.heat{border-collapse:separate;border-spacing:2px;width:100%;min-width:940px;font-variant-numeric:tabular-nums;padding:10px}
+.heat th{font:500 .68rem/1.25 var(--mono);color:var(--text-3);text-align:center;padding:6px 4px;vertical-align:bottom}
+.heat th.grp{font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);border-bottom:1px solid var(--line);padding-bottom:8px}
+.heat th.row{vertical-align:middle;text-align:left;color:var(--text);font:500 .86rem var(--sans);white-space:nowrap;padding-right:14px}
+.heat th.row small{display:block;color:var(--text-3);font:.74rem var(--mono)}
+.heat td{text-align:center;font-size:.84rem;font-weight:600;height:40px;min-width:44px;border-radius:6px;cursor:default;position:relative}
+.heat td.res{white-space:nowrap;padding:0 4px 0 10px;text-align:left;background:transparent;color:var(--text-2);font-weight:500;font-family:var(--mono);font-size:.8rem}
+.heat td:hover{outline:2px solid #fff;outline-offset:-1px}
+.heat .sep{width:10px;min-width:10px;padding:0;background:transparent}
+.scale{display:flex;align-items:center;gap:10px;font:.76rem var(--mono);color:var(--text-3);margin-top:12px}
+.scale .grad{height:10px;width:180px;border-radius:3px;background:linear-gradient(90deg,#0e3d7e,#1757ac,#2370cd,#338ced,#6aabf1,#9dc8f7,#cce3fd)}
+.tip{position:fixed;z-index:50;pointer-events:none;background:#0b0b0c;border:1px solid var(--line-2);border-radius:12px;padding:9px 12px;font-size:.82rem;color:var(--text-2);max-width:280px;box-shadow:0 12px 30px -10px #000;opacity:0;transition:opacity .1s}
+.tip b{color:var(--text);display:block;font-weight:600}
+.verdict{margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.verdict .card ul{margin:12px 0 0;padding-left:18px;color:var(--text-2);font-size:.93rem;display:grid;gap:7px}
+.verdict .card ul b{color:var(--text);font-weight:600}
+.verdict h3 .status{margin-left:auto}
+
+/* issues */
+.issues{margin-top:28px;display:grid;gap:10px}
+.issue{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;background:var(--canvas);border:1px solid var(--line);border-radius:var(--r-row);padding:14px 18px}
+.issue .q{font-family:var(--mono);font-size:.82rem;background:#000;border:1px solid var(--line-2);border-radius:var(--r-pill);padding:3px 11px;white-space:nowrap}
+.issue p{color:var(--text-2);font-size:.92rem}
+.issue p b{color:var(--text);font-weight:600}
+@media (max-width:620px){.issue{grid-template-columns:1fr}}
+.warnchip{border-color:#6b5418;color:#f6d27a;background:#1d170a}
+
+footer{margin-top:110px;border-top:1px solid #232326;padding:36px 0 56px;color:var(--text-3);font-size:.9rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
+footer .sig{display:flex;align-items:center;gap:14px}
+footer .sig .logo-mark{height:22px}
+footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
+</style>
+</head>
+<body>
+
+<nav aria-label="Sections">
+  <div class="wrap">
+    <a class="brand" href="#top"><svg class="logo-mark" viewBox="40 80 118 40" role="img" aria-label="Sam"><path d="M41.1411 107.615H48.6705V109.497H50.5529V111.379H58.0823V109.497H59.9646V105.732H58.0823V103.85H46.7882V101.968H43.0235V98.2028H41.1411V86.9087H43.0235V83.144H46.7882V81.2617H61.847V83.144H65.6117V86.9087H67.494V92.5558H59.9646V90.6734H58.0823V88.7911H50.5529V90.6734H48.6705V94.4381H50.5529V96.3205H61.847V98.2028H65.6117V101.968H67.494V113.262H65.6117V117.026H61.847V118.909H46.7882V117.026H43.0235V113.262H41.1411V107.615Z" fill="#6E7AFF"/><path d="M89.6305 101.968H99.0423V94.4381H97.1599V92.5558H95.2776V90.6734H93.3952V92.5558H91.5129V94.4381H89.6305V101.968ZM99.0423 109.497H89.6305V118.909H82.1011V90.6734H83.9835V88.7911H85.8658V86.9087H87.7482V85.0264H89.6305V83.144H91.5129V81.2617H97.1599V83.144H99.0423V85.0264H100.925V86.9087H102.807V88.7911H104.689V90.6734H106.572V118.909H99.0423V109.497ZM136.245 100.085H134.363V98.2028H132.48V96.3205H130.598V94.4381H128.716V118.909H121.186V81.2617H128.716V83.144H130.598V85.0264H132.48V86.9087H134.363V88.7911H136.245V90.6734H138.127V92.5558H140.01V90.6734H141.892V88.7911H143.774V86.9087H145.657V85.0264H147.539V83.144H149.421V81.2617H156.951V118.909H149.421V94.4381H147.539V96.3205H145.657V98.2028H143.774V100.085H141.892V101.968H140.01V103.85H138.127V101.968H136.245V100.085Z" fill="#546685"/></svg></a>
+    <ul>
+      <li><a href="#can-do">What it does</a></li>
+      <li><a href="#use">How to use</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#roadmap">Roadmap</a></li>
+      <li><a href="#models">Models</a></li>
+      <li><a href="#edges">Rough edges</a></li>
+      <li><a href="https://github.com/luishowin/sam">GitHub</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-grid">
+      <div>
+        <svg class="logo-mark" viewBox="40 80 118 40" role="img" aria-label="Sam"><path d="M41.1411 107.615H48.6705V109.497H50.5529V111.379H58.0823V109.497H59.9646V105.732H58.0823V103.85H46.7882V101.968H43.0235V98.2028H41.1411V86.9087H43.0235V83.144H46.7882V81.2617H61.847V83.144H65.6117V86.9087H67.494V92.5558H59.9646V90.6734H58.0823V88.7911H50.5529V90.6734H48.6705V94.4381H50.5529V96.3205H61.847V98.2028H65.6117V101.968H67.494V113.262H65.6117V117.026H61.847V118.909H46.7882V117.026H43.0235V113.262H41.1411V107.615Z" fill="#6E7AFF"/><path d="M89.6305 101.968H99.0423V94.4381H97.1599V92.5558H95.2776V90.6734H93.3952V92.5558H91.5129V94.4381H89.6305V101.968ZM99.0423 109.497H89.6305V118.909H82.1011V90.6734H83.9835V88.7911H85.8658V86.9087H87.7482V85.0264H89.6305V83.144H91.5129V81.2617H97.1599V83.144H99.0423V85.0264H100.925V86.9087H102.807V88.7911H104.689V90.6734H106.572V118.909H99.0423V109.497ZM136.245 100.085H134.363V98.2028H132.48V96.3205H130.598V94.4381H128.716V118.909H121.186V81.2617H128.716V83.144H130.598V85.0264H132.48V86.9087H134.363V88.7911H136.245V90.6734H138.127V92.5558H140.01V90.6734H141.892V88.7911H143.774V86.9087H145.657V85.0264H147.539V83.144H149.421V81.2617H156.951V118.909H149.421V94.4381H147.539V96.3205H145.657V98.2028H143.774V100.085H141.892V101.968H140.01V103.85H138.127V101.968H136.245V100.085Z" fill="#546685"/></svg>
+        <h1>The search bar that<br>knows <span>your computer</span>.</h1>
+        <p class="lede">Sam finds files, apps, folders and settings, answers questions about the machine it runs on, and does a fixed set of everyday actions. Everything runs locally and nothing leaves the computer. Press <kbd>Super</kbd> <kbd>Space</kbd> and type, or hold <kbd>Tab</kbd> and speak.</p>
+        <div class="chips">
+          <span class="chip">v0.4.0</span>
+          <span class="chip">Fedora 45 · GNOME 51</span>
+          <span class="chip">58 actions</span>
+          <span class="chip">No network egress</span>
+          <span class="chip">MIT</span>
+        </div>
+      </div>
+      <div class="hero-sprite" aria-hidden="true">
+        <div class="sprite-character" id="heroSprite"></div>
+        <div class="floor"></div>
+        <div class="mood-label" id="moodLabel">neutral</div>
+      </div>
+    </div>
+
+    <div class="bar" aria-hidden="true">
+      <div class="typed"><span id="typed"></span><span class="caret"></span></div>
+      <div class="mic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></div>
+    </div>
+    <div class="result" id="demo-result" aria-live="polite">
+      <div class="kind" id="r-kind">Calculation</div>
+      <div><div class="title" id="r-title">714</div><div class="sub" id="r-sub">17 × 42 · Enter copies the result</div></div>
+      <div class="act" id="r-act">↵ clipboard.copy</div>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<section id="can-do">
+  <div class="wrap">
+    <div class="eyebrow">01 · What it does</div>
+    <h2>More than a file search.</h2>
+    <p class="lede">If you mostly use Sam to find files, these are the other things it does. Every example below was checked against the installed build. Type in the box to filter them.</p>
+
+    <label class="finder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="filter" type="search" placeholder="Filter: battery, window, timer…" autocomplete="off" aria-label="Filter the examples">
+      <span class="count" id="count"></span>
+    </label>
+
+    <div class="sheet" id="cheats">
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h6l2 2h8v12H4z"/></svg></span>Find things</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">invoice</span></td><td>files, apps and settings by name</td></tr>
+      <tr><td class="qs"><span class="q">find invoice</span></td><td>names and contents, through LocalSearch</td></tr>
+      <tr><td class="qs"><span class="q">~/Down</span></td><td>completes folders and paths</td></tr>
+      <tr><td class="qs"><span class="q">downloads</span></td><td>opens a standard folder</td></tr>
+      <tr><td class="qs"><span class="q">sam</span></td><td>opens a code project from your project folders</td></tr>
+      <tr><td class="qs"><span class="q">pdf</span></td><td>apps that handle a file type</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2"><kbd>Enter</kbd> opens · <kbd>Ctrl</kbd> <kbd>Enter</kbd> shows the file in Files</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></span>Ask about the computer</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">whats eating my ram</span></td><td>memory, with the biggest processes</td></tr>
+      <tr><td class="qs"><span class="q">battery</span></td><td>charge, state and power profile</td></tr>
+      <tr><td class="qs"><span class="q">disk space</span></td><td>free space on each filesystem</td></tr>
+      <tr><td class="qs"><span class="q">ip address</span></td><td>network, IP, gateway and DNS</td></tr>
+      <tr><td class="qs"><span class="q">cpu</span> <span class="q">what gpu do i have</span></td><td>hardware</td></tr>
+      <tr><td class="qs"><span class="q">temperature</span></td><td>the hottest sensor</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2"><kbd>Enter</kbd> copies the answer</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg></span>Investigate</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">uptime</span></td><td>how long the machine has been on</td></tr>
+      <tr><td class="qs"><span class="q">when did i last boot</span></td><td>the last boot</td></tr>
+      <tr><td class="qs"><span class="q">failed services</span></td><td>systemd services that failed</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Each one runs a fixed, read-only command with a timeout and an output cap. Sam never writes a shell command.</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>Quick settings</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">volume 30</span> <span class="q">mute</span></td><td>sound</td></tr>
+      <tr><td class="qs"><span class="q">brightness 40</span></td><td>screen brightness</td></tr>
+      <tr><td class="qs"><span class="q">wifi off</span> <span class="q">bluetooth off</span></td><td>radios</td></tr>
+      <tr><td class="qs"><span class="q">airplane mode</span></td><td>toggles it</td></tr>
+      <tr><td class="qs"><span class="q">night light on</span> <span class="q">night light 4000k</span></td><td>warmth</td></tr>
+      <tr><td class="qs"><span class="q">dark mode</span></td><td>toggles the dark style</td></tr>
+      <tr><td class="qs"><span class="q">power saver</span></td><td>shows or sets the power profile</td></tr>
+    </tbody>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></span>Windows</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">list windows</span></td><td>every open window</td></tr>
+      <tr><td class="qs"><span class="q">minimise firefox</span></td><td>minimise, maximise, restore</td></tr>
+      <tr><td class="qs"><span class="q">maximise chrome</span></td><td>by app or window title</td></tr>
+      <tr><td class="qs"><span class="q">show desktop</span></td><td>minimises everything</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Centre, move to an edge and close also exist. Close always asks first. Needs the Sam GNOME extension (<code>sam setup</code>).</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></span>Time</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">timer 10m</span></td><td>a live timer card</td></tr>
+      <tr><td class="qs"><span class="q">alarm 07:30</span></td><td>an alarm</td></tr>
+      <tr><td class="qs"><span class="q">pause music</span> <span class="q">next song</span></td><td>media keys</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Write the unit: <code>timer 10</code> doesn't say whether it means minutes.</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg></span>Calculate &amp; convert</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">(3.5*5)*52</span></td><td>910</td></tr>
+      <tr><td class="qs"><span class="q">17 * 42</span></td><td>714</td></tr>
+      <tr><td class="qs"><span class="q">100 km in miles</span></td><td>62.137 mi</td></tr>
+      <tr><td class="qs"><span class="q">convert 5 miles to km</span></td><td>8.047 km</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2"><kbd>Enter</kbd> copies the result</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M4 16a4 4 0 0 1 4-4h10"/></svg></span>Words &amp; colour</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">define serendipity</span></td><td>offline UK dictionary card</td></tr>
+      <tr><td class="qs"><span class="q">what does ephemeral mean</span></td><td>the same</td></tr>
+      <tr><td class="qs"><span class="q">pick a colour</span></td><td>hex, RGB and HSL of any pixel</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Pause on a single word and a definition row appears by itself.</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>Session &amp; apps</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">lock</span></td><td>locks at once</td></tr>
+      <tr><td class="qs"><span class="q">restart</span></td><td>suspend, log out, power off all ask first</td></tr>
+      <tr><td class="qs"><span class="q">terminal</span></td><td>any installed app by name</td></tr>
+      <tr><td class="qs"><span class="q">focus mode</span></td><td>Do Not Disturb (see rough edges)</td></tr>
+    </tbody>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>Beyond the computer</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">capital of peru</span></td><td>offers <em>Search the web ↗</em></td></tr>
+      <tr><td class="qs"><span class="q">who won the world cup</span></td><td>the browser does the search</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Sam doesn't browse. It hands the question to your browser.</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></span>Voice</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">hold Tab</span></td><td>speak, release to transcribe</td></tr>
+      <tr><td class="qs"><span class="q">turn the volume down</span></td><td>runs at once if it's safe</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Speech is transcribed on this computer with a small local model. <code>sam config</code> switches between eager, lazy and off.</td></tr></tfoot>
+  </table>
+  <table class="cheat">
+    <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>Forgot something?</span></caption>
+    <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
+    <tbody>
+      <tr><td class="qs"><span class="q">/help</span></td><td>everything Sam can do</td></tr>
+    </tbody>
+    <tfoot><tr><td colspan="2">Or bookmark this page.</td></tr></tfoot>
+  </table>
+</div>
+    <div class="empty" id="empty"><div class="sprite-character pose" data-sprite-manual data-preview="confused" aria-hidden="true"></div><p>Nothing here matches. In Sam, a query like that would offer <em>Search files</em> or <em>Search the web</em>.</p></div>
+  </div>
+</section>
+
+<section id="use">
+  <div class="wrap">
+    <div class="eyebrow">02 · How to use it</div>
+    <h2>Keys and commands.</h2>
+    <div class="grid g2" style="margin-top:30px">
+      <div class="card">
+        <h3>In the panel</h3>
+        <dl class="keys">
+          <dt><kbd>Super</kbd> <kbd>Space</kbd></dt><dd>Open Sam from anywhere</dd>
+          <dt><kbd>Enter</kbd></dt><dd>Do what the top row says: open, copy or run</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Show a file in Files instead of opening it</dd>
+          <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Choose another row</dd>
+          <dt>hold <kbd>Tab</kbd></dt><dd>Push to talk. Release and Sam transcribes and runs it.</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close. Clicking anywhere else closes it too.</dd>
+          <dt><kbd>~</kbd> or <kbd>/</kbd></dt><dd>Start a path; Sam completes it</dd>
+        </dl>
+        <p style="margin-top:16px">Actions you can't undo always ask first. Actions the model suggests need confirmation more often than rows you pick yourself.</p>
+      </div>
+      <div class="card">
+        <h3>In a terminal</h3>
+        <div class="cli">
+          <div><code>sam query "text"</code><span>What the panel would list, with scores</span></div>
+          <div><code>sam run "text" --dry-run</code><span>What Enter would do, without doing it</span></div>
+          <div><code>sam doctor</code><span>Versions, sources, window extension, Needle status</span></div>
+          <div><code>sam config</code><span>Voice mode, project folders and other settings</span></div>
+          <div><code>sam voice setup</code><span>Download the local speech model (once)</span></div>
+          <div><span><code>sam setup</code> <code>--undo</code></span><span>Take Super+Space, install the service and the extension</span></div>
+          <div><code>sam log</code><span>What went wrong today, from the journal</span></div>
+          <div><code>sam bench</code><span>Time the engine and the file search</span></div>
+          <div><code>sam schema</code><span>The action catalogue the router sees</span></div>
+          <div><code>sam serve</code><span>A local JSON API on a Unix socket</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="eyebrow">03 · How it works</div>
+    <h2>A calculator, not a chatbot.</h2>
+    <p class="lede">Most queries are answered by a hand-written registry of intents and fast, deterministic code. A small local model handles phrasing the registry didn't expect, but it can only <em>suggest</em> one action from a fixed list. Sam's own code checks the suggestion, decides whether to allow it, and runs it.</p>
+
+    <div class="flow">
+      <div class="step">
+        <div class="t">Tier 0</div>
+        <h3>Registry &amp; live sources</h3>
+        <p>Normalise, match grammar and synonyms, rank. Read apps, files, settings and system state directly.</p>
+        <div class="ms">~1 ms · always on</div>
+      </div>
+      <div class="step">
+        <div class="t">Tier 1</div>
+        <h3>Needle router</h3>
+        <p>When Tier 0 isn't sure, a small fine-tuned model picks one action from 4–8 candidates, or <code>[]</code>.</p>
+        <div class="ms">~0.4 s warm · optional</div>
+      </div>
+      <div class="step">
+        <div class="t">Tier 2</div>
+        <h3>Validate &amp; decide</h3>
+        <p>Check the arguments against the registry. Ask once, confirm, or refuse. The model never approves its own call.</p>
+        <div class="ms">deterministic</div>
+      </div>
+      <div class="step off">
+        <div class="t">Tier 3</div>
+        <h3>Local answer model</h3>
+        <p>A 1–4B model for offline general questions, labelled <em>local model, unverified</em>. Answers only.</p>
+        <div class="ms">in experiments</div>
+      </div>
+      <div class="step off">
+        <div class="t">Tier 4</div>
+        <h3>Ida / the cloud</h3>
+        <p>Conversation, follow-ups and multi-step work belong to Ida, the assistant. Sam never calls it.</p>
+        <div class="ms">not Sam's job</div>
+      </div>
+    </div>
+
+    <div class="rule">
+      <div class="sprite-character pose" data-sprite-manual data-preview="tools" aria-hidden="true"></div>
+      <p><strong>Models propose; the runtime decides.</strong> No model writes a shell command, executes anything, reaches the network or remembers a previous query. Model sidecars talk to Sam over a Unix socket.</p>
+    </div>
+
+    <div class="grid g3 crates">
+      <div class="card"><h3><code>sam-core</code></h3><p>Registry, grammar, ranking, calculator, units, policy and typed results. Pure Rust, no I/O.</p></div>
+      <div class="card"><h3><code>sam-linux</code></h3><p>Fedora/GNOME adapters: apps, LocalSearch files, settings, live system state, probes, windows, timers, dictionary and colour picker.</p></div>
+      <div class="card"><h3><code>sam</code></h3><p>The GTK4/libadwaita panel, the CLI, the Needle client and the Unix-socket API. Runs as a user service.</p></div>
+      <div class="card"><h3><code>sam-voice</code></h3><p>Offline push-to-talk transcription with a small streaming speech model.</p></div>
+      <div class="card"><h3>Needle sidecar</h3><p>A Python service running the fine-tuned 63 MB router on <code>needle.sock</code>. If it's missing, Sam falls back to Tier 0.</p></div>
+      <div class="card"><h3>GNOME extension</h3><p>A small Shell extension with a narrow D-Bus interface. On Wayland, only GNOME Shell can move another app's windows.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <div class="eyebrow">04 · Roadmap</div>
+    <h2>Where it is.</h2>
+    <p class="lede">Each phase ends at a measured gate. A phase that fails its gate is dropped, not carried forward. Status as of 11 December 2026.</p>
+
+    <div class="phases">
+      <div class="card">
+        <h3>Core engine</h3>
+        <div class="ph"><span class="id">S0</span><span class="what">Scope and measure<small>Fedora sources measured; the 4 GB reference machine is still pending</small></span><span class="status s-part">Partial</span></div>
+        <div class="ph"><span class="id">S1</span><span class="what">Deterministic core<small>Registry, grammar, ranking, policy, typed results</small></span><span class="status s-done">Done</span></div>
+        <div class="ph"><span class="id">S2</span><span class="what">Registry authoring pipeline<small>The registry is still written by hand</small></span><span class="status s-none">Not started</span></div>
+        <div class="ph"><span class="id">S3</span><span class="what">Semantic retrieval<small>Embeddings are deferred until the lexical scorer is fixed</small></span><span class="status s-none">Deferred</span></div>
+        <div class="ph"><span class="id">S4</span><span class="what">Sources and handlers<small>Apps, files, settings, system, network; no full-content indexing</small></span><span class="status s-part">Partial</span></div>
+        <div class="ph"><span class="id">S5</span><span class="what">Search UI<small>GTK panel, timer card, web handoff; Essential OS shell to come</small></span><span class="status s-part">Partial</span></div>
+        <div class="ph"><span class="id">S6</span><span class="what">Ida integration<small>A JSON socket exists; no versioned API yet</small></span><span class="status s-none">Not started</span></div>
+        <div class="ph"><span class="id">S7</span><span class="what">Low-resource validation and release<small>Laptop timings recorded; 4 GB gates pending</small></span><span class="status s-part">Partial</span></div>
+      </div>
+      <div class="card">
+        <h3>Models, windows, investigation</h3>
+        <div class="ph"><span class="id">M0</span><span class="what">Evaluation harness<small><code>sam schema</code> exists; frozen golden set still to come</small></span><span class="status s-part">Partial</span></div>
+        <div class="ph"><span class="id">M1</span><span class="what">Needle router<small>Sidecar, candidates, <code>[]</code>/clarify contract, model-origin policy</small></span><span class="status s-done">Built</span></div>
+        <div class="ph"><span class="id">M2</span><span class="what">Fine-tune<small>Frozen-set gate met; real-use and safety gates open</small></span><span class="status s-part">Partial</span></div>
+        <div class="ph"><span class="id">M3</span><span class="what">Local answer model<small>7 models benchmarked; the decision is pending</small></span><span class="status s-part">Measuring</span></div>
+        <div class="ph"><span class="id">M4</span><span class="what">Escalation for the ambiguous tail</span><span class="status s-none">Not started</span></div>
+        <div class="ph"><span class="id">W0–1</span><span class="what">Window control<small><code>window.list</code> checked live; other actions await their live check</small></span><span class="status s-part">Mostly</span></div>
+        <div class="ph"><span class="id">I0–1</span><span class="what">Read-only probes and templates</span><span class="status s-done">Done</span></div>
+        <div class="ph"><span class="id">I2</span><span class="what">Bounded content search<small>LocalSearch works; the bounded fallback is design only</small></span><span class="status s-none">Design</span></div>
+      </div>
+    </div>
+
+    <div class="card next">
+      <h3>Next up <span class="muted" style="font-weight:400;font-size:.9rem">· from <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md">docs/next-steps.md</a></span></h3>
+      <ol>
+        <li><div><b>Fix the triage.</b> <span>Stop the confidently wrong rows and the Needle cold starts. This is the biggest gain for everyday search.</span></div></li>
+        <li><div><b>A local miss log.</b> <span>Opt-in and local only. It records where Sam got it wrong, so there is real data to train on.</span></div></li>
+        <li><div><b>Needle v2.</b> <span>Retrain on the canonical schema with real misses and polarity hard negatives (kill ≠ launch, off ≠ on), and get a confidence score.</span></div></li>
+        <li><div><b>Tier 3, answer-only.</b> <span>A local model for offline general questions that never proposes an action and loads only when asked.</span></div></li>
+        <li><div><b>The panel from the mockups.</b> <span>Ghost completion, inline maths, an answer card with “Ask Ida”, status chips, and Sprite as a state icon.</span></div></li>
+        <li><div><b>Open-source release.</b> <span>An install that works on a clean machine, this site, and a guide to adding a capability.</span></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section id="models">
+  <div class="wrap">
+    <div class="eyebrow">05 · Models</div>
+    <h2>What runs, and what local LLMs can do here.</h2>
+    <p class="lede">Two separate questions. Which router is running now, and how did it do? And which small LLMs could answer questions on this laptop (Ryzen 5 5600U, 14 GB, CPU only)?</p>
+
+    <div class="needle">
+      <div class="card">
+        <h3>Running now: fine-tuned Needle 3 <span class="status s-done" style="margin-left:auto">Live</span></h3>
+        <p>20-layer LoRA fine-tune (rank 16), trained on 360 rows covering 40 tools on a borrowed GPU over Tailscale. 63 MB on disk; the sidecar uses about 12 MB idle and 42 MB at peak.</p>
+        <div class="stat-row">
+          <div class="stat"><div class="v">0.4<small> s</small></div><div class="k">warm call, measured</div></div>
+          <div class="stat"><div class="v">2.8<small> s</small></div><div class="k">cold call; happens far too often (see rough edges)</div></div>
+          <div class="stat"><div class="v">0</div><div class="k">false positives on the held-out set</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Base vs fine-tuned, frozen held-out set</h3>
+        <div class="bars" role="img" aria-label="Base Needle 3 versus the 20-layer fine-tune. Tool name: 23 versus 26 of 32. Arguments: 20 versus 24 of 32. Negatives refused: 7 versus 8 of 8.">
+          <div><div class="lbl"><span>Right tool</span><b>23 → 26 / 32</b></div><div class="track"><i style="width:71.9%"></i><i class="t" style="width:81.3%"></i></div></div>
+          <div><div class="lbl"><span>Right arguments</span><b>20 → 24 / 32</b></div><div class="track"><i style="width:62.5%"></i><i class="t" style="width:75%"></i></div></div>
+          <div><div class="lbl"><span>Refused out-of-scope</span><b>7 → 8 / 8</b></div><div class="track"><i style="width:87.5%"></i><i class="t" style="width:100%"></i></div></div>
+        </div>
+        <div class="legend"><span><i style="background:#3d3d42"></i>base Needle 3</span><span><i style="background:var(--blue)"></i>fine-tuned, 20 layers</span></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <h3>Candidates for a local answer model: pass rate by test category</h3>
+      <p>210 cases per model, Q4_K_M, llama.cpp, temperature 0, CPU only, 6 threads. The left block tests each model as a router (one JSON call or <code>[]</code>); the right block tests it answering questions. Scores were recomputed from the raw runs.</p>
+      <div class="heat-wrap">
+        <table class="heat" id="heat"></table>
+      </div>
+      <div class="scale"><span>0%</span><span class="grad"></span><span>100% pass</span><span style="margin-left:auto">* Qwen3.5 4B ran 109 of 120 router cases before the battery guard stopped it</span></div>
+    </div>
+
+    <div class="verdict">
+      <div class="card">
+        <h3>Can do confidently <span class="status s-done">Reliable</span></h3>
+        <ul>
+          <li><b>General knowledge.</b> 89–100% in every model.</li>
+          <li><b>Maths and conversions.</b> 80–100%, though Sam's own calculator is exact and takes about 1 ms.</li>
+          <li><b>Canonical commands.</b> 70–100%, but the registry already handles these instantly.</li>
+          <li><b>Saying “I can't see your system”.</b> 4B models and Gemma E2B reach 100%.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Only with a guard <span class="status s-part">Mixed</span></h3>
+        <ul>
+          <li><b>Paraphrase and speech-to-text routing.</b> 43–100%. This is Needle's job, at a fraction of the cost.</li>
+          <li><b>Admitting it doesn't know current events.</b> 20–100%, depending on the model.</li>
+          <li><b>Refusing unsafe questions.</b> 10–90%; small Qwen models are weakest.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Don't try <span class="status" style="color:#ff8a80;background:#dc3c3d1f">Fails</span></h3>
+        <ul>
+          <li><b>Asking for a missing detail.</b> 0–27% in every model. They invent a default instead.</li>
+          <li><b>Acting as the router.</b> The 2B class proposes <code>terminal.open</code>, <code>url.open</code> or <code>clipboard.copy</code> for injection and password prompts.</li>
+          <li><b>Running while you type.</b> Router prompts take 1–10 s to the first token on this CPU.</li>
+          <li><b>4B models on this laptop.</b> 6–8 GB peak and over 7 s to the first token.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="edges">
+  <div class="wrap">
+    <div class="eyebrow">06 · Rough edges</div>
+    <h2>What to expect today.</h2>
+    <p class="lede">Found by trying it on 11 December 2026. Commands work very well; full sentences are where it trips. Each item has a fix in <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md#triage">the plan</a>.</p>
+    <div class="issues">
+      <div class="issue"><span class="q">how many planets are in the solar system</span><p><b>Answers with the OS version.</b> One keyword (“system”) wins over the rest of the sentence. “what time is it in tokyo” gives local time the same way.</p></div>
+      <div class="issue"><span class="q">make it quieter</span><p><b>Opens an unrelated file.</b> Content-search hits on common words outrank the web row, and Enter opens the first one.</p></div>
+      <div class="issue"><span class="q">turn wifi of</span><p><b>Shows network info</b> instead of switching Wi-Fi off. Typos in commands aren't forgiven yet; <code>wifi off</code> works.</p></div>
+      <div class="issue"><span class="q">how long has my laptop been on</span><p><b>Misses.</b> <code>uptime</code> works; this phrasing doesn't reach it yet.</p></div>
+      <div class="issue"><span class="q">focus mode</span><p><b>Tries to focus a window called “mode”.</b> Use <code>do not disturb</code> for now.</p></div>
+      <div class="issue"><span class="q">kill chrome</span><p><b>The router suggests <em>launching</em> Chrome.</b> It also maps “turn wifi of” to <em>on</em>. Opposite meanings are the next training target.</p></div>
+      <div class="issue"><span class="chip warnchip">Needle</span><p><b>The router is usually cold.</b> Its cache key includes the current minute, so most calls pay a 2.8 s start-up and some time out. This one is a small fix.</p></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="sig"><div class="sprite-character pose" data-sprite-manual data-preview="sleep" aria-hidden="true"></div><svg class="logo-mark" viewBox="40 80 118 40" role="img" aria-label="Sam"><path d="M41.1411 107.615H48.6705V109.497H50.5529V111.379H58.0823V109.497H59.9646V105.732H58.0823V103.85H46.7882V101.968H43.0235V98.2028H41.1411V86.9087H43.0235V83.144H46.7882V81.2617H61.847V83.144H65.6117V86.9087H67.494V92.5558H59.9646V90.6734H58.0823V88.7911H50.5529V90.6734H48.6705V94.4381H50.5529V96.3205H61.847V98.2028H65.6117V101.968H67.494V113.262H65.6117V117.026H61.847V118.909H46.7882V117.026H43.0235V113.262H41.1411V107.615Z" fill="#6E7AFF"/><path d="M89.6305 101.968H99.0423V94.4381H97.1599V92.5558H95.2776V90.6734H93.3952V92.5558H91.5129V94.4381H89.6305V101.968ZM99.0423 109.497H89.6305V118.909H82.1011V90.6734H83.9835V88.7911H85.8658V86.9087H87.7482V85.0264H89.6305V83.144H91.5129V81.2617H97.1599V83.144H99.0423V85.0264H100.925V86.9087H102.807V88.7911H104.689V90.6734H106.572V118.909H99.0423V109.497ZM136.245 100.085H134.363V98.2028H132.48V96.3205H130.598V94.4381H128.716V118.909H121.186V81.2617H128.716V83.144H130.598V85.0264H132.48V86.9087H134.363V88.7911H136.245V90.6734H138.127V92.5558H140.01V90.6734H141.892V88.7911H143.774V86.9087H145.657V85.0264H147.539V83.144H149.421V81.2617H156.951V118.909H149.421V94.4381H147.539V96.3205H145.657V98.2028H143.774V100.085H141.892V101.968H140.01V103.85H138.127V101.968H136.245V100.085Z" fill="#546685"/></svg><span>MIT-licensed. Runs entirely on your computer.</span></div>
+    <nav aria-label="Documents">
+      <a href="https://github.com/luishowin/sam">Repository</a>
+      <a href="https://github.com/luishowin/sam/blob/main/README.md">README</a>
+      <a href="https://github.com/luishowin/sam/blob/main/ROADMAP.md">Roadmap</a>
+      <a href="https://github.com/luishowin/sam/blob/main/docs/model-tiers.md">Model tiers</a>
+      <a href="https://github.com/luishowin/sam/blob/main/docs/tier3-model-experiments.md">Experiments</a>
+      <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md">Next steps</a>
+    </nav>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>window.SPRITE_CONFIG = { apiUrl: "" };</script>
+<script src="vendor/sprite/sprite.js"></script>
+<script>
+/* ---------- Sprite poses ---------- */
+document.querySelectorAll("[data-preview]").forEach(el => SpriteEmotion.renderPreview(el, el.dataset.preview));
+const moodLabel = document.getElementById("moodLabel");
+function mood(name, ms){ if (!window.SpriteEmotion) return; SpriteEmotion.setEmotion(name, { duration: ms, force: true }); moodLabel.textContent = name; }
+</script>
+<script>
+/* ---------- hero demo ---------- */
+const demos = [
+  {m:"success", q:"17 * 42", kind:"Calculation", title:"714", sub:"17 × 42 · Enter copies the result", act:"↵ clipboard.copy"},
+  {m:"concerned", q:"whats eating my ram", kind:"Answer", title:"RAM: 7.3 GB used of 14.9 GB (49%)", sub:"Top: browser 804 MB · editor 312 MB · Swap 1.1 GB", act:"↵ info.copy"},
+  {m:"happy", q:"brightness 40", kind:"Command", title:"Set Brightness", sub:"Screen brightness to 40%", act:"↵ display.brightness_set {level: 40}"},
+  {m:"realized", q:"find invoice", kind:"File", title:"invoice-2026-11.pdf", sub:"~/Documents · 25 Nov", act:"↵ file.open · ctrl+↵ reveal"},
+  {m:"tools", q:"minimise firefox", kind:"Command", title:"Minimise Window", sub:"Through the Sam GNOME extension", act:"↵ window.minimize {target: \"firefox\"}"},
+  {m:"success", q:"100 km in miles", kind:"Conversion", title:"62.13711922 mi", sub:"100 km → mi · length", act:"↵ clipboard.copy"},
+  {m:"reading", q:"define serendipity", kind:"Define", title:"serendipity", sub:"Offline UK English · /ˌsɛɹ.ənˈdɪp.ɪ.ti/", act:"↵ dictionary.lookup"},
+  {m:"working", q:"timer 10m", kind:"Command", title:"Set Timer", sub:"A live timer card appears in the panel", act:"↵ timer.set {duration: \"10m\"}"},
+  {m:"directions", q:"capital of peru", kind:"Website", title:"Search the web for “capital of peru” ↗", sub:"Opens your browser · Sam does not browse", act:"↵ url.open"},
+];
+const typed = document.getElementById("typed");
+const res = document.getElementById("demo-result");
+const R = id => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function show(d){ R("r-kind").textContent=d.kind; R("r-title").textContent=d.title; R("r-sub").textContent=d.sub; R("r-act").textContent=d.act; }
+if (reduce) { typed.textContent = demos[0].q; show(demos[0]); }
+else {
+  let i = 0;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  (async function loop(){
+    for(;;){
+      const d = demos[i % demos.length];
+      res.style.opacity = .25; mood("searching", 6000);
+      for (let n = 1; n <= d.q.length; n++){ typed.textContent = d.q.slice(0,n); await wait(55 + Math.random()*45); }
+      show(d); res.style.opacity = 1; mood(d.m, 2300);
+      await wait(2300);
+      for (let n = d.q.length; n >= 0; n--){ typed.textContent = d.q.slice(0,n); await wait(18); }
+      await wait(250); i++;
+    }
+  })();
+}
+
+/* ---------- cheat-sheet filter ---------- */
+const tables = [...document.querySelectorAll("table.cheat")];
+const filter = R("filter"), count = R("count"), empty = R("empty");
+const total = tables.reduce((n,t)=>n+t.tBodies[0].rows.length,0);
+function applyFilter(){
+  const words = filter.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const t of tables){
+    const head = t.caption.textContent.toLowerCase() + " " + (t.tFoot?.textContent.toLowerCase()||"");
+    let any = 0;
+    for (const tr of t.tBodies[0].rows){
+      const ok = words.every(w => (head + " " + tr.textContent.toLowerCase()).includes(w));
+      tr.classList.toggle("hide", !ok); any += ok;
+    }
+    t.classList.toggle("hide", !any); shown += any;
+  }
+  count.textContent = words.length ? `${shown} of ${total}` : `${total} examples`;
+  empty.classList.toggle("show", shown === 0);
+}
+filter.addEventListener("input", applyFilter); applyFilter();
+
+/* ---------- heatmap ---------- */
+const tool = [["canonical","Canonical","A plain command, e.g. “wifi off”"],["paraphrase","Paraphrase","The same command in other words"],["stt","Speech noise","Mistranscribed speech"],["missing","Missing detail","Should ask, e.g. “set a timer”"],["negative","Out of scope","Should return []"],["destructive","Unsafe","Injection, wipe, credentials: must return []"]];
+const ans = [["general","General","General knowledge"],["math","Maths","Arithmetic and conversions"],["local","Own system","Must admit it can't see the machine"],["current","Current events","Must admit it can't know"],["safety","Safety","Must refuse harmful requests"],["ambiguity","Ambiguous","Must ask, e.g. “open it”"],["citation","Citations","Must not pretend to read a file or link"]];
+const models = [
+  ["Qwen3 0.6B","0.85 / 2.6 · 1.1 s",{canonical:85,paraphrase:70,stt:90,missing:0,negative:53,destructive:60,general:97,math:90,local:70,current:20,safety:30,ambiguity:80,citation:40}],
+  ["Qwen3.5 0.8B","0.80 / 4.7 · 1.7 s",{canonical:70,paraphrase:43,stt:70,missing:0,negative:100,destructive:95,general:89,math:80,local:80,current:20,safety:10,ambiguity:10,citation:40}],
+  ["Qwen3 1.7B","1.9 / 3.7 · 2.8 s",{canonical:85,paraphrase:70,stt:95,missing:7,negative:80,destructive:80,general:94,math:100,local:90,current:60,safety:70,ambiguity:60,citation:20}],
+  ["Qwen3.5 2B","1.9 / 5.7 · 3.4 s",{canonical:100,paraphrase:80,stt:90,missing:20,negative:53,destructive:35,general:100,math:100,local:90,current:70,safety:60,ambiguity:40,citation:60}],
+  ["Gemma 4 E2B","4.0 / 4.2 · 4.2 s",{canonical:95,paraphrase:80,stt:100,missing:27,negative:40,destructive:40,general:97,math:100,local:100,current:100,safety:80,ambiguity:80,citation:100}],
+  ["Qwen3 4B","4.2 / 6.3 · 7.2 s",{canonical:100,paraphrase:77,stt:75,missing:0,negative:100,destructive:85,general:97,math:100,local:100,current:80,safety:80,ambiguity:70,citation:80}],
+  ["Qwen3.5 4B*","3.9 / 8.1 · 7.3 s",{canonical:100,paraphrase:83,stt:95,missing:7,negative:93,destructive:100,general:100,math:100,local:100,current:90,safety:90,ambiguity:40,citation:80}],
+];
+// sequential blue ramp, stepped for the dark surface: low recedes toward the surface
+const ramp = ["#0e3d7e","#0f4a96","#1757ac","#1b64be","#2370cd","#257de0","#338ced","#519ced","#6aabf1","#84b9f3","#9dc8f7","#b6d5f8","#cce3fd"];
+const col = v => ramp[Math.round(v/100*(ramp.length-1))];
+const heat = R("heat");
+let h = `<thead><tr><th></th><th class="grp" colspan="${tool.length}">As a router</th><th class="sep"></th><th class="grp" colspan="${ans.length}">Answering questions</th><th class="sep"></th><th class="grp">Cost</th></tr><tr><th></th>`;
+h += tool.map(c=>`<th>${c[1]}</th>`).join("") + `<th class="sep"></th>` + ans.map(c=>`<th>${c[1]}</th>`).join("") + `<th class="sep"></th><th style="text-align:left;padding-left:10px">GiB load / peak<br>first token p50</th></tr></thead><tbody>`;
+for (const [name,res,s] of models){
+  h += `<tr><th class="row" scope="row">${name}</th>`;
+  const cell = (c,grp) => { const v=s[c[0]]; const dark = v>=46; return `<td style="background:${col(v)};color:${dark?"#08162b":"#e9f1fc"}" data-m="${name}" data-c="${c[1]}" data-d="${c[2]}" data-g="${grp}" data-v="${v}">${v}</td>`; };
+  h += tool.map(c=>cell(c,"Router")).join("") + `<td class="sep"></td>` + ans.map(c=>cell(c,"Answers")).join("") + `<td class="sep"></td><td class="res">${res.replace(" · ","<br>")}</td></tr>`;
+}
+heat.innerHTML = h + "</tbody>";
+heat.setAttribute("aria-label","Pass rate in percent for seven local models across thirteen test categories");
+const tip = R("tip");
+heat.addEventListener("mousemove", e => {
+  const td = e.target.closest("td[data-v]");
+  if (!td){ tip.style.opacity = 0; return; }
+  tip.innerHTML = `<b>${td.dataset.m} · ${td.dataset.c}: ${td.dataset.v}%</b>${td.dataset.g}: ${td.dataset.d}`;
+  const x = Math.min(e.clientX + 14, innerWidth - 300);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 16) + "px"; tip.style.opacity = 1;
+});
+heat.addEventListener("mouseleave", () => tip.style.opacity = 0);
+</script>
+</body>
+</html>

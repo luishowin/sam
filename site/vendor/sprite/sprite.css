@@ -1,0 +1,1068 @@
+/* ══════════════════════════════════════════════
+   Sprite — expressive site guide widget
+   Source: github.com/luishowin/sprite
+
+   The face is global because the /sprite/ case study embeds a
+   standalone character. All chat chrome is scoped under
+   #sprite-widget so it cannot leak into the host page.
+   ═══════════════════════════════════════════════ */
+
+/* ─────────────────────────────────────────────
+   Face
+   ───────────────────────────────────────────── */
+
+.sprite-character {
+  --sprite-body: #8BCB9B;
+  --sprite-arm: var(--sprite-body);
+  --sprite-ink: #1F3347;
+  /* Marks and prop lines drawn outside the body. Dark on a light page;
+     the widget sets it light. */
+  --sprite-line: #1F3347;
+  --sprite-transition: 280ms;
+  --sprite-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sprite-pose-ease: cubic-bezier(0.3, 1.32, 0.5, 1);
+
+  --eye-l-dx: 0px;
+  --eye-l-dy: 0px;
+  --eye-l-sx: 1;
+  --eye-l-sy: 1;
+  --eye-l-rot: 0deg;
+  --eye-l-opacity: 1;
+
+  --eye-r-dx: 0px;
+  --eye-r-dy: 0px;
+  --eye-r-sx: 1;
+  --eye-r-sy: 1;
+  --eye-r-rot: 0deg;
+  --eye-r-opacity: 1;
+
+  --arm-l-a: 28deg;
+  --arm-l-b: -8deg;
+  --arm-r-a: 28deg;
+  --arm-r-b: -8deg;
+  --body-y: 0px;
+
+  --head-tilt: 0deg;
+  --head-y: 0px;
+  --head-sx: 1;
+  --head-sy: 1;
+
+  --look-x: 0px;
+  --look-y: 0px;
+  --blink-w: 1;
+  --blink-h: 1;
+
+  position: relative;
+  width: 50px;
+  height: 60px;
+  flex-shrink: 0;
+  transition: transform 180ms var(--sprite-ease);
+}
+
+/* Arms a shade deeper than the body, so a hand on the chin or the hip still
+   reads against the torso. */
+@supports (color: color-mix(in srgb, red, blue)) {
+  .sprite-character {
+    --sprite-arm: color-mix(in srgb, var(--sprite-body) 88%, #1F3347);
+  }
+}
+
+/* Optional bust crop (data-sprite-crop="bust"): the upper triangle and the face. */
+.sprite-character[data-sprite-crop="bust"] {
+  width: 36px;
+  height: 36px;
+}
+
+.sprite-character[data-sprite-crop="bust"] .sprite-face { overflow: hidden; }
+.sprite-character[data-sprite-crop="bust"] .sprite-legs,
+.sprite-character[data-sprite-crop="bust"] .sprite-accent { display: none; }
+
+.sprite-character .sprite-motion,
+.sprite-character .sprite-bounce {
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 96%;
+}
+
+.sprite-character .sprite-motion {
+  transform:
+    rotate(var(--head-tilt))
+    translateY(var(--head-y))
+    scale(var(--head-sx), var(--head-sy));
+  transition: transform var(--sprite-transition) var(--sprite-pose-ease);
+}
+
+.sprite-character .sprite-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sprite-character .sprite-body,
+.sprite-character .sprite-legs {
+  fill: var(--sprite-body);
+  transition: fill var(--sprite-transition) var(--sprite-ease);
+}
+
+.sprite-character .sprite-hand,
+.sprite-character .sprite-limb {
+  fill: var(--sprite-arm);
+  stroke: var(--sprite-arm);
+  transition:
+    fill var(--sprite-transition) var(--sprite-ease),
+    stroke var(--sprite-transition) var(--sprite-ease);
+}
+
+.sprite-character .sprite-hand { stroke: none; }
+
+.sprite-character .sprite-limb {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+}
+
+.sprite-character .sprite-upper {
+  transform: translateY(var(--body-y));
+  transition: transform var(--sprite-transition) var(--sprite-pose-ease);
+}
+
+/* Arm rig. Each group rotates about its own joint; the props counter-rotate
+   so a signpost or a map stays upright while the arm moves. */
+.sprite-character .sprite-arm,
+.sprite-character .sprite-forearm,
+.sprite-character .sprite-prop,
+.sprite-character .sprite-swing {
+  transform-origin: 0 0;
+  transition: transform calc(var(--sprite-transition) * 1.5) var(--sprite-pose-ease);
+}
+
+.sprite-character .sprite-arm--l { transform: rotate(var(--arm-l-a)); }
+.sprite-character .sprite-arm--l .sprite-forearm { transform: rotate(var(--arm-l-b)); }
+.sprite-character .sprite-arm--l .sprite-prop {
+  transform: rotate(calc(-1 * (var(--arm-l-a) + var(--arm-l-b))));
+}
+
+.sprite-character .sprite-arm--r { transform: rotate(var(--arm-r-a)); }
+.sprite-character .sprite-arm--r .sprite-forearm { transform: rotate(var(--arm-r-b)); }
+.sprite-character .sprite-arm--r .sprite-prop {
+  transform: rotate(calc(-1 * (var(--arm-r-a) + var(--arm-r-b))));
+}
+
+.sprite-character[data-pose="wave"] .sprite-arm--r .sprite-swing {
+  animation: spriteWave 900ms ease-in-out 120ms 3;
+}
+
+@keyframes spriteWave {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-22deg); }
+  75% { transform: rotate(16deg); }
+}
+
+.sprite-character .sprite-accent,
+.sprite-character .sprite-prop {
+  color: var(--sprite-line);
+}
+
+.sprite-character .sprite-eye,
+.sprite-character .sprite-mouth {
+  fill: var(--sprite-ink);
+  color: var(--sprite-ink);
+}
+
+.sprite-character .sprite-eye {
+  transform-origin: 0 0;
+  transform:
+    translate(
+      calc(var(--eye-l-dx) + var(--look-x)),
+      calc(var(--eye-l-dy) + var(--look-y))
+    )
+    rotate(var(--eye-l-rot))
+    scale(
+      calc(var(--eye-l-sx) * var(--blink-w)),
+      calc(var(--eye-l-sy) * var(--blink-h))
+    );
+  opacity: var(--eye-l-opacity);
+  transition:
+    transform var(--sprite-transition) var(--sprite-ease),
+    opacity var(--sprite-transition) var(--sprite-ease);
+}
+
+.sprite-character .sprite-eye--right {
+  transform:
+    translate(
+      calc(var(--eye-r-dx) + var(--look-x)),
+      calc(var(--eye-r-dy) + var(--look-y))
+    )
+    rotate(var(--eye-r-rot))
+    scale(
+      calc(var(--eye-r-sx) * var(--blink-w)),
+      calc(var(--eye-r-sy) * var(--blink-h))
+    );
+  opacity: var(--eye-r-opacity);
+}
+
+.sprite-character .sprite-mouth {
+  transform-origin: 0 0;
+  transform: translate(calc(var(--look-x) * 0.6), calc(var(--look-y) * 0.6));
+  transition: transform var(--sprite-transition) var(--sprite-ease);
+}
+
+.sprite-character.is-blinking {
+  --blink-w: 1.3;
+  --blink-h: 0.08;
+}
+
+.sprite-character.is-blinking .sprite-eye {
+  transition-duration: 90ms;
+}
+
+/* Voice output, when it returns, moves the mouth. */
+.sprite-character.is-talking .sprite-mouth {
+  animation: spriteTalk 280ms ease-in-out infinite alternate;
+}
+
+@keyframes spriteTalk {
+  from { transform: scale(1, 1); }
+  to { transform: scale(1.1, 0.55); }
+}
+
+.sprite-character .sprite-accent > g {
+  animation: spriteAccentIn 360ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes spriteAccentIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sprite-character[data-emotion="sleep"] .sprite-bounce {
+  animation: spriteBreathe 4.2s ease-in-out infinite;
+}
+
+.sprite-character .sprite-bounce { transform-origin: 50% 100%; }
+
+.sprite-character.is-reacting-excited .sprite-bounce {
+  animation: spriteBounce 680ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.sprite-character.is-reacting-happy .sprite-bounce {
+  animation: spriteBounceGentle 460ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+.sprite-character.is-reacting-proud .sprite-bounce {
+  animation: spriteProud 720ms cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@keyframes spriteBounce {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  12% { transform: translateY(0) scale(1.06, 0.92); }
+  30% { transform: translateY(-14%) scale(0.96, 1.05); }
+  52% { transform: translateY(0) scale(1.05, 0.95); }
+  68% { transform: translateY(-5%) scale(0.99, 1.01); }
+  84% { transform: translateY(0) scale(1, 1); }
+}
+
+@keyframes spriteBounceGentle {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  38% { transform: translateY(-6%) scale(0.98, 1.02); }
+  72% { transform: translateY(0) scale(1.02, 0.98); }
+}
+
+@keyframes spriteProud {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  34% { transform: rotate(-3deg) translateY(-3%); }
+  68% { transform: rotate(1deg) translateY(0); }
+}
+
+@keyframes spriteBreathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(0) scale(1.012, 0.985); }
+}
+
+/* ─────────────────────────────────────────────
+   Widget shell
+   ───────────────────────────────────────────── */
+
+#sprite-widget {
+  --sw-panel: #0C0C0C;
+  --sw-bar: #000000;
+  --sw-surface: #212121;
+  --sw-user: #424242;
+  --sw-ink: #FFFFFF;
+  --sw-muted: #8A8A8A;
+  --sw-border: #2A2A2A;
+  --sw-online: #27C45E;
+  --sw-waiting: #F5A623;
+  --sw-offline: #EF4444;
+  --sw-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 9999;
+}
+
+#sprite-widget .sprite-character {
+  --sprite-line: #E6E9EC;
+  font-family: var(--sw-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--sw-ink);
+}
+
+#sprite-widget *,
+#sprite-widget *::before,
+#sprite-widget *::after { box-sizing: border-box; }
+
+@media (max-width: 768px) {
+  #sprite-widget { right: 16px; bottom: 16px; }
+}
+
+@media (max-width: 480px) {
+  #sprite-widget { right: 12px; bottom: 12px; }
+}
+
+/* ─────────────────────────────────────────────
+   Pill
+   ───────────────────────────────────────────── */
+
+#sprite-widget .sprite-pill {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 57px;
+  padding: 10px 24px 10px 10px;
+  background: var(--sw-bar);
+  border: 1px solid var(--sw-border);
+  border-radius: 999px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.42);
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+  transform: translateY(26px) scale(0.86);
+  pointer-events: none;
+  transition:
+    opacity 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 320ms cubic-bezier(0.34, 1.36, 0.64, 1),
+    box-shadow 200ms ease;
+}
+
+#sprite-widget .sprite-pill.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: all;
+  animation: spriteFloat 5s cubic-bezier(0.37, 0, 0.63, 1) 0.8s infinite;
+}
+
+#sprite-widget .sprite-pill:hover {
+  transform: scale(1.025);
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.5);
+}
+
+#sprite-widget .sprite-pill.hidden { display: none; }
+
+/* While the panel is open the pill stays in place, invisible, so the panel
+   can shrink back into its exact shape. */
+#sprite-widget .sprite-pill.visible.is-behind {
+  opacity: 0;
+  visibility: hidden;
+  transform: none;
+  animation: none;
+  pointer-events: none;
+  transition: opacity 120ms linear, visibility 0s linear 120ms;
+}
+
+/* Announce the pill's purpose without changing its visible rotating label.
+   Keeping it as text means the accessible name always contains the label,
+   which an aria-label would replace. */
+#sprite-widget .sprite-pill .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Sprite stands on the pill: feet inside it, head rising above the top edge. */
+#sprite-widget .sprite-pill .sprite-character {
+  width: 54px;
+  height: 65px;
+  align-self: flex-end;
+  margin: 0 -6px -6px 2px;
+}
+
+/* Every prompt is stacked in one grid cell, so the pill is always as wide
+   as the longest one and never changes length as they rotate. */
+#sprite-widget .sprite-pill .pill-text {
+  display: grid;
+  font-family: var(--sw-mono);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--sw-ink);
+  white-space: nowrap;
+}
+
+#sprite-widget .sprite-pill .pill-text__item {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(5px);
+  transition:
+    opacity 200ms linear,
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    visibility 0s linear 320ms;
+}
+
+#sprite-widget .sprite-pill .pill-text__item.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 240ms linear 80ms,
+    transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1) 80ms,
+    visibility 0s;
+}
+
+#sprite-widget .sprite-pill .pill-text__item.is-leaving {
+  transform: translateY(-5px);
+}
+
+/* The label rests grey and turns white when the pill is hovered or
+   focused. */
+#sprite-widget .sprite-pill .pill-text { transition: color 200ms ease; }
+
+@media (hover: hover) {
+  #sprite-widget .sprite-pill .pill-text { color: var(--sw-muted); }
+  #sprite-widget .sprite-pill:hover .pill-text { color: var(--sw-ink); }
+}
+
+#sprite-widget .sprite-pill:focus-visible .pill-text { color: var(--sw-ink); }
+
+/* Hovering Sprite himself (on the pill, on the panel header or beside the
+   replies) makes him hop: crouch, spring up, land with a squash and settle.
+   sprite.js adds a wave on the same hover. */
+@media (hover: hover) {
+  #sprite-widget .sprite-pill .sprite-character:hover,
+  #sprite-widget .panel-avatar:hover,
+  #sprite-widget .sprite-guide:hover {
+    transform-origin: 50% 100%;
+    animation: spritePillHop 640ms cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+}
+
+@keyframes spritePillHop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  14% { transform: translateY(0) scale(1.08, 0.9); }
+  38% { transform: translateY(-18%) scale(0.94, 1.07); }
+  62% { transform: translateY(0) scale(1.06, 0.93); }
+  80% { transform: translateY(-3%) scale(0.99, 1.01); }
+}
+
+@media (max-width: 768px) {
+  #sprite-widget .sprite-pill {
+    height: 50px;
+    padding: 8px 18px 8px 8px;
+    gap: 14px;
+  }
+  #sprite-widget .sprite-pill .sprite-character { width: 48px; height: 58px; }
+  #sprite-widget .sprite-pill .pill-text { font-size: 13px; }
+}
+
+@media (max-width: 480px) {
+  #sprite-widget .sprite-pill {
+    height: 46px;
+    padding: 7px 16px 7px 7px;
+    gap: 12px;
+  }
+  #sprite-widget .sprite-pill .sprite-character { width: 44px; height: 53px; }
+  #sprite-widget .sprite-pill .pill-text { font-size: 12px; }
+}
+
+@keyframes spriteFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* ─────────────────────────────────────────────
+   Panel
+   ───────────────────────────────────────────── */
+
+#sprite-widget .sprite-panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 457px;
+  height: 664px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sw-panel);
+  border: 1px solid var(--sw-border);
+  border-radius: var(--sw-panel-radius);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.62);
+  /* The panel grows out of the pill and shrinks back into it. Closed, it is
+     clipped to the pill's own rectangle; sprite.js measures the pill and
+     sets --sw-from before each open and close, so the morph starts wherever
+     the pill actually is. The fallback matches the desktop pill. */
+  --sw-panel-radius: 33px;
+  --sw-from: inset(calc(100% - 57px) 0 0 calc(100% - 300px) round 28.5px);
+  clip-path: var(--sw-from);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    clip-path 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 90ms linear 230ms;
+}
+
+#sprite-widget .sprite-panel.open {
+  clip-path: inset(0 round var(--sw-panel-radius));
+  opacity: 1;
+  pointer-events: all;
+  transition:
+    clip-path 460ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 80ms linear;
+}
+
+/* Once open, drop the clip so the panel's shadow shows. */
+#sprite-widget .sprite-panel.open.is-settled { clip-path: none; }
+
+/* The contents fade in once the panel has room, and out first on close. */
+#sprite-widget .sprite-panel > * {
+  opacity: 0;
+  transition: opacity 120ms linear;
+}
+
+#sprite-widget .sprite-panel.open > * {
+  opacity: 1;
+  transition: opacity 220ms linear 140ms;
+}
+
+/* Children that appear as the panel opens (the chips) fade in too. */
+@starting-style {
+  #sprite-widget .sprite-panel.open > * { opacity: 0; }
+}
+
+#sprite-widget .panel-header {
+  flex-shrink: 0;
+  padding: 16px 16px 0;
+}
+
+#sprite-widget .panel-header__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 57px;
+  padding: 0 9px 0 10px;
+  background: var(--sw-bar);
+  border-radius: 28.5px;
+}
+
+/* Sprite stands on the header bar with his head above its top edge, as on
+   the launcher. The panel's top padding leaves room for him; his accent marks
+   would rise past the panel edge, so the guide beside the replies shows them. */
+#sprite-widget .panel-avatar {
+  width: 58px;
+  height: 70px;
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin: 0 2px 2px -2px;
+}
+
+#sprite-widget .panel-avatar .sprite-accent { display: none; }
+
+#sprite-widget .sprite-name {
+  font-family: 'Oi', var(--sw-mono);
+  font-size: 17.25px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--sw-ink);
+  white-space: nowrap;
+}
+
+#sprite-widget .sprite-status {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 1px;
+  color: var(--sw-online);
+}
+
+#sprite-widget .sprite-status .status-dot {
+  width: 5px;
+  height: 5px;
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  animation: spriteStatusPulse 2.4s ease-in-out infinite;
+}
+
+#sprite-widget .sprite-status .status-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+#sprite-widget .sprite-status[data-status="waiting"] { color: var(--sw-waiting); }
+#sprite-widget .sprite-status[data-status="offline"] { color: var(--sw-offline); }
+
+#sprite-widget .panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+#sprite-widget .panel-icon {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--sw-ink);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+#sprite-widget .panel-icon:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#sprite-widget .panel-icon:focus-visible,
+#sprite-widget .sprite-pill:focus-visible,
+#sprite-widget .quick-chip:focus-visible,
+#sprite-widget .input-btn:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.72);
+  outline-offset: 2px;
+}
+
+#sprite-widget .panel-icon svg { width: 19px; height: 19px; }
+#sprite-widget .panel-close svg { width: 22px; height: 22px; }
+
+@keyframes spriteStatusPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+/* ─────────────────────────────────────────────
+   Messages
+   ───────────────────────────────────────────── */
+
+#sprite-widget .chat-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sprite-widget .chat-viewport::before,
+#sprite-widget .chat-viewport::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 30px;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  background: linear-gradient(to bottom, rgba(12, 12, 12, 0.78), rgba(12, 12, 12, 0));
+  -webkit-backdrop-filter: blur(9px);
+  backdrop-filter: blur(9px);
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+}
+
+#sprite-widget .chat-viewport::before { top: 0; }
+
+#sprite-widget .chat-viewport::after {
+  bottom: 0;
+  background: linear-gradient(to top, rgba(12, 12, 12, 0.82), rgba(12, 12, 12, 0));
+  -webkit-mask-image: linear-gradient(to top, #000, transparent);
+  mask-image: linear-gradient(to top, #000, transparent);
+}
+
+#sprite-widget .chat-viewport.has-top-fade::before,
+#sprite-widget .chat-viewport.has-bottom-fade::after {
+  opacity: 1;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  #sprite-widget .chat-viewport::before,
+  #sprite-widget .chat-viewport::after {
+    background: linear-gradient(to bottom, #0C0C0C, rgba(12, 12, 12, 0));
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #sprite-widget .chat-viewport::after {
+    background: linear-gradient(to top, #0C0C0C, rgba(12, 12, 12, 0));
+  }
+}
+
+#sprite-widget .chat-area {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px 16px 16px;
+  scroll-behavior: smooth;
+}
+
+#sprite-widget .chat-area::-webkit-scrollbar { width: 4px; }
+#sprite-widget .chat-area::-webkit-scrollbar-track { background: transparent; }
+#sprite-widget .chat-area::-webkit-scrollbar-thumb {
+  background: #2C2C2C;
+  border-radius: 4px;
+}
+#sprite-widget .chat-area { scrollbar-width: thin; scrollbar-color: #2C2C2C transparent; }
+
+#sprite-widget .chat-msg {
+  display: flex;
+  width: 100%;
+  animation: spriteMsgAppear 280ms cubic-bezier(0.34, 1.2, 0.64, 1) both;
+}
+
+#sprite-widget .chat-msg.user { justify-content: flex-end; }
+
+/* Every Sprite row keeps a slot so bubbles line up; only the newest holds
+   the full-body guide. */
+#sprite-widget .chat-msg.sprite {
+  align-items: flex-end;
+  gap: 8px;
+}
+
+#sprite-widget .msg-guide-slot {
+  width: 44px;
+  flex-shrink: 0;
+  align-self: stretch;
+  display: flex;
+  align-items: flex-end;
+}
+
+#sprite-widget .sprite-guide {
+  width: 44px;
+  height: 53px;
+  margin-bottom: -2px;
+}
+
+#sprite-widget .sprite-guide-park { display: none; }
+
+#sprite-widget .msg-bubble {
+  max-width: 82%;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  border-radius: 14px 14px 14px 3px;
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+#sprite-widget .chat-msg.sprite .msg-bubble { max-width: calc(100% - 68px); }
+
+#sprite-widget .chat-msg.user .msg-bubble {
+  background: var(--sw-user);
+  border-radius: 14px 14px 3px 14px;
+}
+
+#sprite-widget .msg-bubble strong {
+  font-weight: 500;
+  color: #FFFFFF;
+}
+
+#sprite-widget .msg-bubble ul {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+#sprite-widget .msg-bubble li {
+  position: relative;
+  margin: 4px 0;
+  padding-left: 16px;
+}
+
+#sprite-widget .msg-bubble li::before {
+  content: '-';
+  position: absolute;
+  left: 0;
+  color: var(--sw-muted);
+}
+
+#sprite-widget .msg-bubble a,
+#sprite-widget .nav-link-inline {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+#sprite-widget .msg-bubble a:hover,
+#sprite-widget .nav-link-inline:hover {
+  color: #D8D8D8;
+  text-decoration-thickness: 2px;
+}
+
+@keyframes spriteMsgAppear {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ─────────────────────────────────────────────
+   Typing indicator
+   ───────────────────────────────────────────── */
+
+#sprite-widget .typing-indicator {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 18px;
+}
+
+#sprite-widget .typing-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--sw-muted);
+  animation: spriteTypingBounce 1.4s ease-in-out infinite;
+}
+
+#sprite-widget .typing-dot:nth-child(2) { animation-delay: 0.18s; }
+#sprite-widget .typing-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes spriteTypingBounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+/* ─────────────────────────────────────────────
+   Quick chips
+   ───────────────────────────────────────────── */
+
+#sprite-widget .quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 16px 8px;
+}
+
+#sprite-widget .quick-chips:empty { display: none; }
+
+#sprite-widget .quick-chip {
+  padding: 6px 12px;
+  background: transparent;
+  border: 1px solid var(--sw-border);
+  border-radius: 999px;
+  color: var(--sw-muted);
+  font-family: var(--sw-mono);
+  font-size: 11.5px;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background 160ms ease;
+}
+
+#sprite-widget .quick-chip:hover {
+  color: var(--sw-ink);
+  border-color: #464646;
+  background: #151515;
+}
+
+/* ─────────────────────────────────────────────
+   Composer
+   ───────────────────────────────────────────── */
+
+#sprite-widget .composer {
+  flex-shrink: 0;
+  padding: 8px 16px 16px;
+}
+
+#sprite-widget .composer-shell {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 57px;
+  padding: 9px 11px 9px 20px;
+  background: var(--sw-bar);
+  border: 1px solid var(--sw-border);
+  border-radius: 28.5px;
+  transition: border-color 160ms ease, border-radius 200ms ease;
+}
+
+#sprite-widget .composer-shell:focus-within {
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+#sprite-widget .composer-shell.is-typing {
+  border-radius: 20px;
+}
+
+#sprite-widget .chat-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 160px;
+  height: 36px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  color: var(--sw-ink);
+  font-family: var(--sw-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  caret-color: #FFFFFF;
+}
+
+#sprite-widget .chat-input::placeholder { color: #666666; }
+
+#sprite-widget .input-btn {
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  color: var(--sw-ink);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+#sprite-widget .input-btn:hover { background: rgba(255, 255, 255, 0.08); }
+#sprite-widget .input-btn svg { width: 19px; height: 19px; }
+
+#sprite-widget .send-btn { display: none; }
+#sprite-widget .composer-shell.is-typing .mic-btn { display: none; }
+#sprite-widget .composer-shell.is-typing .send-btn { display: inline-flex; }
+
+#sprite-widget .mic-btn.recording {
+  color: var(--sw-offline);
+  animation: spriteMicPulse 1s ease-in-out infinite;
+}
+
+@keyframes spriteMicPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+  50% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+}
+
+/* ─────────────────────────────────────────────
+   Responsive panel
+   ───────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  #sprite-widget .sprite-panel {
+    width: 420px;
+    height: 620px;
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+  }
+}
+
+@media (max-width: 480px) {
+  #sprite-widget .sprite-panel {
+    width: calc(100vw - 24px);
+    height: calc(100vh - 24px);
+    height: calc(100dvh - 24px);
+    max-width: none;
+    max-height: none;
+    --sw-panel-radius: 24px;
+  }
+
+  #sprite-widget .panel-header { padding: 12px 12px 0; }
+  #sprite-widget .panel-header__bar {
+    height: 52px;
+    padding: 0 7px 0 8px;
+    gap: 8px;
+    border-radius: 26px;
+  }
+  #sprite-widget .panel-avatar { width: 50px; height: 60px; margin-right: 4px; }
+  #sprite-widget .sprite-name { font-size: 16.1px; }
+  #sprite-widget .panel-icon { width: 32px; height: 32px; }
+  #sprite-widget .chat-area { padding: 20px 12px 12px; gap: 14px; }
+  #sprite-widget .chat-viewport::before,
+  #sprite-widget .chat-viewport::after { height: 24px; }
+  #sprite-widget .msg-bubble { max-width: 88%; padding: 14px 16px; }
+  #sprite-widget .chat-msg.sprite .msg-bubble { max-width: calc(100% - 46px); }
+  #sprite-widget .msg-guide-slot,
+  #sprite-widget .sprite-guide { width: 34px; }
+  #sprite-widget .sprite-guide { height: 41px; }
+  #sprite-widget .chat-msg.sprite { gap: 6px; }
+  #sprite-widget .composer { padding: 6px 12px 12px; }
+  #sprite-widget .composer-shell { padding-left: 17px; }
+  #sprite-widget .quick-chips { padding: 0 12px 6px; }
+}
+
+/* Inputs under 16px trigger iOS Safari's focus auto-zoom. */
+@media (pointer: coarse), (max-width: 480px) {
+  #sprite-widget .chat-input { font-size: 16px; }
+}
+
+@media (max-height: 500px) {
+  #sprite-widget .sprite-panel { height: calc(100vh - 20px); max-height: calc(100vh - 20px); }
+  #sprite-widget .chat-area { padding-top: 12px; }
+}
+
+/* ─────────────────────────────────────────────
+   Motion preferences and page visibility
+   ───────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite-character,
+  .sprite-character *,
+  #sprite-widget *,
+  #sprite-widget *::before,
+  #sprite-widget *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.sprite-reduce-motion .sprite-character,
+.sprite-reduce-motion .sprite-character *,
+.sprite-reduce-motion #sprite-widget *,
+.sprite-reduce-motion #sprite-widget *::before,
+.sprite-reduce-motion #sprite-widget *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+.sprite-page-hidden .sprite-character *,
+.sprite-page-hidden #sprite-widget *,
+.sprite-page-hidden #sprite-widget *::before,
+.sprite-page-hidden #sprite-widget *::after {
+  animation-play-state: paused !important;
+}
