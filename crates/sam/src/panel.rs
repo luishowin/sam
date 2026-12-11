@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use adw::prelude::*;
 use gtk::gdk::prelude::TextureExtManual;
@@ -85,10 +85,15 @@ pub struct Panel {
     definition_source: RefCell<Option<glib::SourceId>>,
     definition: RefCell<Option<Candidate>>,
     definition_cache: RefCell<HashMap<String, Option<Candidate>>>,
+    /// Tier 3, when a local answer model is configured.
+    answer: Option<crate::answer::LocalAnswer>,
     voice: RefCell<Option<VoiceEngine>>,
     voice_model: PathBuf,
     voice_mode: String,
     voice_threads: usize,
+    /// Lazy mode only: unload the model after this long without use.
+    voice_idle_unload: Option<Duration>,
+    voice_used: Cell<Instant>,
     voice_ready: Cell<bool>,
     pending_start: Cell<bool>,
     tab_held: Cell<bool>,
@@ -304,10 +309,15 @@ impl Panel {
             definition_source: RefCell::new(None),
             definition: RefCell::new(None),
             definition_cache: RefCell::new(HashMap::new()),
+            answer: crate::answer::LocalAnswer::from_config(&config),
             voice: RefCell::new(voice),
             voice_model,
             voice_mode,
             voice_threads: config.voice.threads,
+            voice_idle_unload: (config.voice_mode() == "lazy"
+                && config.voice.idle_unload_seconds > 0)
+                .then(|| Duration::from_secs(config.voice.idle_unload_seconds)),
+            voice_used: Cell::new(Instant::now()),
             voice_ready: Cell::new(false),
             pending_start: Cell::new(false),
             tab_held: Cell::new(false),
@@ -413,12 +423,23 @@ impl Panel {
             glib::Propagation::Stop
         });
 
+        // The answer model holds 2–4 GB; give it back after a quiet minute.
+        if let Some(answer) = panel.answer.clone() {
+            glib::timeout_add_seconds_local(5, move || {
+                if answer.unload_idle() {
+                    trace!("answer model unloaded");
+                }
+                glib::ControlFlow::Continue
+            });
+        }
+
         // Speech events arrive on the worker thread; drain them on the main
         // loop so the panel never blocks on model load or inference.
         if panel.voice_mode != "off" {
             let p = panel.clone();
             glib::timeout_add_local(Duration::from_millis(50), move || {
                 p.poll_voice();
+                p.unload_idle_voice();
                 glib::ControlFlow::Continue
             });
         }
@@ -604,6 +625,47 @@ impl Panel {
         self.window.present();
     }
 
+    /// Tier 3: the router had nothing, so the local model answers in the
+    /// card. Off the main thread; a reply for older text is dropped.
+    fn answer_locally(self: &Rc<Self>) {
+        let Some(answer) = self.answer.clone() else {
+            return;
+        };
+        let question = self.entry.text().trim().to_owned();
+        if question.is_empty() {
+            return;
+        }
+        let generation = self.generation.get();
+        self.asking.set(true);
+        self.say(if answer.is_loaded() {
+            "Thinking locally…"
+        } else {
+            "Loading the local model — a few seconds the first time…"
+        });
+        let panel = self.clone();
+        let asked = question.clone();
+        glib::spawn_future_local(async move {
+            let reply = gio::spawn_blocking(move || answer.ask(&asked))
+                .await
+                .unwrap_or_else(|_| Err("the answer worker failed".into()));
+            panel.asking.set(false);
+            if panel.generation.get() != generation || !panel.window.is_visible() {
+                return;
+            }
+            match reply {
+                Ok(text) => {
+                    let markup = format!(
+                        "{}\n\n<span size=\"small\" alpha=\"60%\">Local model, offline · it can be wrong</span>",
+                        glib::markup_escape_text(&text)
+                    );
+                    panel.show_detail_markup(&question, &markup, &text, None);
+                    panel.say(FOOTER_IDLE);
+                }
+                Err(error) => panel.say(&format!("Local answer: {error}")),
+            }
+        });
+    }
+
     fn show_dictionary(self: &Rc<Self>, word: &str) {
         let entry = match sam_linux::dictionary::entry(word) {
             Ok(entry) => entry,
@@ -769,6 +831,23 @@ impl Panel {
         let results = self.world.search(&text);
         let mut candidates = self.world.panel_rows(&results, ROWS * 2);
         let query = results.query.files.clone();
+        // Where Sam would hand a question to the browser, offer to answer it
+        // here first. Just above the web row, so Enter stays offline.
+        if let Some(answer) = &self.answer
+            && candidates.iter().any(|c| c.key == "web-handoff")
+        {
+            let question = text.trim();
+            candidates.push(Candidate {
+                title: format!("Ask locally: “{question}”"),
+                subtitle: format!("Answers offline with {} · it can be wrong", answer.model_name()),
+                kind: Kind::Answer,
+                icon: "dialog-question-symbolic".into(),
+                score: 0.345,
+                key: "answer:local".into(),
+                intent: Intent::new("answer.local", Source::Provider).arg("text", question),
+                alt: None,
+            });
+        }
 
         let strong = candidates
             .first()
@@ -952,6 +1031,11 @@ impl Panel {
                 };
                 match reply {
                     NeedleReply::Candidate(model) => panel.decide(index, model),
+                    // A question for a question: the local model answers
+                    // instead. A real proposal above still wins.
+                    NeedleReply::Clarify(_) if candidate.key == "answer:local" => {
+                        panel.decide(index, candidate);
+                    }
                     NeedleReply::Clarify(slot) => panel.say(&format!("Which {slot}?")),
                     NeedleReply::No => {
                         panel.say(FOOTER_IDLE);
@@ -966,6 +1050,11 @@ impl Panel {
 
     /// Validate, ask policy, and run or ask for confirmation.
     fn decide(self: &Rc<Self>, index: usize, candidate: Candidate) {
+        // Not an action: the reply is text for the card, never a call.
+        if candidate.key == "answer:local" {
+            self.answer_locally();
+            return;
+        }
         let origin = if candidate.key.starts_with("model:") {
             Origin::Model
         } else {
@@ -1226,6 +1315,7 @@ impl Panel {
     // ---- speech ------------------------------------------------------------
 
     fn start_listen(self: &Rc<Self>) {
+        self.voice_used.set(Instant::now());
         if self.voice_mode == "off" {
             self.footer.set_label("Speech is off — run `sam config`");
             return;
@@ -1297,11 +1387,46 @@ impl Panel {
         self.footer.set_label(FOOTER_IDLE);
     }
 
+    /// Lazy mode: hand the speech model's memory (~225 MB) back once it has
+    /// sat unused for the configured time. The next press loads it again in
+    /// about a second.
+    fn unload_idle_voice(&self) {
+        let Some(limit) = self.voice_idle_unload else {
+            return;
+        };
+        if self.listening.get()
+            || self.pending_start.get()
+            || self.voice.borrow().is_none()
+            || self.voice_used.get().elapsed() < limit
+        {
+            return;
+        }
+        let Some(mut engine) = self.voice.borrow_mut().take() else {
+            return;
+        };
+        self.voice_ready.set(false);
+        trace!("voice unloaded after {}s idle", limit.as_secs());
+        // Joining the worker can wait for an in-flight pass; keep it off the
+        // main loop. The allocator keeps freed pages until it is asked.
+        std::thread::spawn(move || {
+            engine.shutdown();
+            drop(engine);
+            #[cfg(all(target_os = "linux", target_env = "gnu"))]
+            // SAFETY: malloc_trim only releases free heap pages.
+            unsafe {
+                libc::malloc_trim(0);
+            }
+        });
+    }
+
     fn poll_voice(self: &Rc<Self>) {
         let events: Vec<VoiceEvent> = match self.voice.borrow().as_ref() {
             Some(voice) => voice.drain_events(),
             None => return,
         };
+        if !events.is_empty() {
+            self.voice_used.set(Instant::now());
+        }
         for event in events {
             match event {
                 VoiceEvent::ModelsLoading => {

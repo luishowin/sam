@@ -66,7 +66,7 @@ PackageKit, and the answer should come from its output.
 - **Exit gate:** every triage query returns the expected row or the web handoff; Needle warm p95
   under 600 ms on this laptop; no broken pipes in a week of use.
 
-**Status, 2026-12-11.** Items 1–7 and 9 are done; 8 is not started.
+**Status, 2026-12-11.** Items 1–9 are done.
 
 | # | What changed |
 |---|---|
@@ -77,11 +77,28 @@ PackageKit, and the answer should come from its output.
 | 5 | Focus-mode phrasings belong to Do Not Disturb, which comes first in the grammar. |
 | 6 | `kill`, `quit` and `exit` close a window (asks first). Router proposals are dropped when they open or switch on against a closing word, or carry a number or free-text value the request never said (it proposed an alarm at 07:30 for "what time is it in tokyo"). The confidence signal waits for P2. |
 | 7 | A bare timer number is minutes, and the row says so. |
+| 8 | Speech costs about 225 MB while loaded and loads in 0.6–1 s. `lazy` is now the default: the first press loads the model and it unloads after `voice.idle_unload_seconds` (120) with `malloc_trim`. Measured in the panel: 51 MB before the first press, ~300 MB while speaking, back to the pre-press level after the idle limit (about 60 MB of runtime stays mapped). `eager` stays available for instant push-to-talk. |
 | 9 | `registry/eval/real-use.toml` (30 cases) runs in `cargo test -p sam-linux --test real_use` without files, and in `sam eval` with files and the router. Both pass. |
 
 Exit gate: the triage queries pass. Needle on battery is p50 0.3 s and p95 0.9 s for a repeated
 tool subset, and 1.3–1.9 s for a new one, so the 600 ms gate is not met yet; measure again on mains
 power before changing anything else. Broken pipes need the week of use.
+
+### Is retraining needed?
+
+Not for anything P0 found, and not for offline answers.
+
+- **Needle (the ~26M-parameter router).** The worst errors (opposite meanings, invented values)
+  are now caught by guards, so a retrain is not urgent. It would help with what guards cannot
+  fix: typos and paraphrases it has never seen, the `app`/`path`/`kelvin` adapter, and a
+  confidence score. Training without real misses would only fit the synthetic set better, so
+  P2 waits for P1's data.
+- **The 2B answer models (Gemma 4 E2B, Qwen3.5 2B, Qwen3 1.7B).** Retraining would not make
+  them answer better. Fine-tuning a small model teaches format and behaviour, not new facts, and
+  they already score 89–100% on general knowledge and maths. Their weak categories (current
+  events, citations, ambiguity) are fixed by the prompt, by labelling and by Sam never asking
+  them for live facts. A full fine-tune of a 2B model would not fit the borrowed 4–6 GB GPU
+  anyway; a LoRA would, but there is nothing for it to learn yet.
 
 ### P1 — A local miss log (2–4 weeks of ordinary use)
 
@@ -106,6 +123,22 @@ The router cannot improve without examples of where it fails, and today nothing 
   no polarity errors.
 
 ### P3 — Tier 3, answer-only
+
+**Status, 2026-12-11: first cut built.** `[answer] model = "…gguf"` in the config turns it on.
+Where Sam would offer the web row, an **Ask locally** row ranks just above it. Enter asks the
+router first; if the router proposes nothing, Sam starts a llama.cpp server on the loopback
+address with a fresh API key, asks with a short answer-only prompt, and shows the reply in the
+answer card labelled *Local model, offline · it can be wrong*. The server stops after 60 idle
+seconds and dies with Sam. The reply is text only; no code path parses it into an action.
+`sam ask QUESTION` does the same from a terminal.
+
+| Model | Ready | RSS | Typical answer | Note |
+|---|---:|---:|---:|---|
+| Gemma 4 E2B Q4_K_M | 6 s | 4.2 GB | 0.5 s first token, 2.5–4 s total | Best answers; declines news and "is my computer updated" cleanly |
+| Qwen3 1.7B Q4_K_M | 4 s | 2.0 GB | 0.3 s first token, 1–2 s total | Half the memory; suggested `apt` on Fedora despite the prompt |
+
+Measured on battery while charging, seven questions each. The first question pays the load
+(about 9 s end to end for Gemma 4 E2B).
 
 The measurements so far settle more than the open questions suggest:
 

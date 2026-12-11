@@ -1,5 +1,6 @@
 //! `sam` — the panel, and a headless CLI around the same engine.
 
+mod answer;
 mod app;
 mod cli;
 mod needle;
@@ -33,6 +34,7 @@ USAGE
   sam doctor                  versions, sources and action count
   sam schema [--fingerprint]  the canonical router catalogue
   sam eval [--no-needle]      the frozen real-use set; non-zero on a miss
+  sam ask QUESTION            answer offline with the local model (answer.model)
   sam log [journalctl args]   what went wrong today, from the journal
   sam --gapplication-service  run hidden, as the systemd unit does
   sam --gapplication-replace  replace a running instance (development)
@@ -47,6 +49,7 @@ fn main() -> ExitCode {
         Some("query") => cli::query(&args[2..]),
         Some("run") => cli::run(&args[2..]),
         Some("eval") => cli::eval(&args[2..]),
+        Some("ask") => cli::ask(&args[2..]),
         Some("bench") => cli::bench(&args[2..]),
         Some("voice") => cli::voice(&args[2..]),
         Some("doctor") => cli::doctor(),

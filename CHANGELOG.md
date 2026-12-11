@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Ask locally (Tier 3, first cut)**: with `answer.model` set to a GGUF chat model, an "Ask
+  locally" row sits just above the web row. If the router has no action for the text, a
+  llama.cpp server starts on demand, answers in the card (labelled as a local model that can be
+  wrong) and stops after 60 idle seconds. It listens on loopback with a random API key and dies
+  with Sam. Its reply is never parsed into an action. `sam ask QUESTION` answers from a
+  terminal; `sam status` shows the answer model.
+- **Voice is lazy by default**: the speech model (about 225 MB) loads on the first press and
+  unloads after `voice.idle_unload_seconds` (120) without use. `eager` keeps it loaded.
+
 - **Needle sidecar**: loads the weights once and re-primes the runtime only when the tool subset
   changes, instead of a worker process per subset; one process of about 116 MB (was up to
   873 MB). It warms up before binding its socket, ignores clients that stopped waiting (the

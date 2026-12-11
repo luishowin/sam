@@ -628,7 +628,22 @@ the scope, architecture, milestones and risks are in
 [`docs/windows-port.md`](docs/windows-port.md).
 
 With voice enabled, press Super+Space and hold **Tab** while speaking; release
-to transcribe. `sam config` switches voice between eager, lazy and off.
+to transcribe. `sam config` switches voice between lazy (the default: loads on
+the first press, about a second, and unloads after two idle minutes), eager and
+off.
+
+Offline answers are optional. Point Sam at a GGUF chat model and a llama.cpp
+`llama-server`, and an **Ask locally** row appears above the web row for
+general questions:
+
+```sh
+sam config set answer.model ~/models/chat/gemma-4-E2B-it-Q4_K_M.gguf
+sam config set answer.server ~/src/llama.cpp/build/bin/llama-server  # or on PATH
+sam ask how many planets are in the solar system
+```
+
+The model loads only when asked, stops after a quiet minute, and only ever
+writes text: nothing it says can become an action.
 
 ## Contributing
 

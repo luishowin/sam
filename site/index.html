@@ -406,10 +406,10 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
     <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span>Beyond the computer</span></caption>
     <thead><tr><th scope="col">Type</th><th scope="col">What happens</th></tr></thead>
     <tbody>
-      <tr><td class="qs"><span class="q">capital of peru</span></td><td>offers <em>Search the web ↗</em></td></tr>
-      <tr><td class="qs"><span class="q">who won the world cup</span></td><td>the browser does the search</td></tr>
+      <tr><td class="qs"><span class="q">how many planets are there</span></td><td><em>Ask locally</em>: a local model answers, offline</td></tr>
+      <tr><td class="qs"><span class="q">who won the world cup</span></td><td><em>Search the web ↗</em>: news needs the browser</td></tr>
     </tbody>
-    <tfoot><tr><td colspan="2">Sam doesn't browse. It hands the question to your browser.</td></tr></tfoot>
+    <tfoot><tr><td colspan="2">Sam doesn't browse. With <code>answer.model</code> set, a local model answers general questions and says when it can't; otherwise the question goes to your browser.</td></tr></tfoot>
   </table>
   <table class="cheat">
     <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v3"/></svg></span>Voice</span></caption>
@@ -418,7 +418,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
       <tr><td class="qs"><span class="q">hold Tab</span></td><td>speak, release to transcribe</td></tr>
       <tr><td class="qs"><span class="q">turn the volume down</span></td><td>runs at once if it's safe</td></tr>
     </tbody>
-    <tfoot><tr><td colspan="2">Speech is transcribed on this computer with a small local model. <code>sam config</code> switches between eager, lazy and off.</td></tr></tfoot>
+    <tfoot><tr><td colspan="2">Speech is transcribed on this computer with a small local model. The model loads on the first press (about a second) and unloads after two idle minutes; <code>sam config</code> switches to eager or off.</td></tr></tfoot>
   </table>
   <table class="cheat">
     <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/></svg></span>Forgot something?</span></caption>
@@ -456,6 +456,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
         <div class="cli">
           <div><code>sam query "text"</code><span>What the panel would list, with scores</span></div>
           <div><code>sam run "text" --dry-run</code><span>What Enter would do, without doing it</span></div>
+          <div><code>sam ask "question"</code><span>Answer offline with the local model</span></div>
           <div><code>sam doctor</code><span>Versions, sources, window extension, Needle status</span></div>
           <div><code>sam config</code><span>Voice mode, project folders and other settings</span></div>
           <div><code>sam voice setup</code><span>Download the local speech model (once)</span></div>
@@ -495,11 +496,11 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
         <p>Check the arguments against the registry. Ask once, confirm, or refuse. The model never approves its own call.</p>
         <div class="ms">deterministic</div>
       </div>
-      <div class="step off">
+      <div class="step">
         <div class="t">Tier 3</div>
         <h3>Local answer model</h3>
-        <p>A 1–4B model for offline general questions, labelled <em>local model, unverified</em>. Answers only.</p>
-        <div class="ms">in experiments</div>
+        <p>A 2B model for offline general questions, labelled <em>local model, it can be wrong</em>. Loads when asked, answers only.</p>
+        <div class="ms">~3 s warm · optional</div>
       </div>
       <div class="step off">
         <div class="t">Tier 4</div>
@@ -559,10 +560,10 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
     <div class="card next">
       <h3>Next up <span class="muted" style="font-weight:400;font-size:.9rem">· from <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md">docs/next-steps.md</a></span></h3>
       <ol>
-        <li><div><b>Fix the triage.</b> <span class="status s-done" style="margin-left:6px">Done</span> <span>Confidently wrong rows, the Needle cold starts and the router's opposite meanings, fixed on 11 December and frozen into <code>sam eval</code>. Voice memory and the latency gate on mains power remain.</span></div></li>
+        <li><div><b>Fix the triage.</b> <span class="status s-done" style="margin-left:6px">Done</span> <span>Confidently wrong rows, the Needle cold starts and the router's opposite meanings, fixed on 11 December and frozen into <code>sam eval</code>. Voice now loads on demand. The latency gate on mains power remains.</span></div></li>
         <li><div><b>A local miss log.</b> <span>Opt-in and local only. It records where Sam got it wrong, so there is real data to train on.</span></div></li>
         <li><div><b>Needle v2.</b> <span>Retrain on the canonical schema with real misses and polarity hard negatives (kill ≠ launch, off ≠ on), and get a confidence score.</span></div></li>
-        <li><div><b>Tier 3, answer-only.</b> <span>A local model for offline general questions that never proposes an action and loads only when asked.</span></div></li>
+        <li><div><b>Tier 3, answer-only.</b> <span class="status s-done" style="margin-left:6px">First cut</span> <span>“Ask locally” answers general questions offline with a 2B model that loads when asked and never proposes an action. Next: the answer card from the mockups.</span></div></li>
         <li><div><b>The panel from the mockups.</b> <span>Ghost completion, inline maths, an answer card with “Ask Ida”, status chips, and Sprite as a state icon.</span></div></li>
         <li><div><b>Open-source release.</b> <span>An install that works on a clean machine, this site, and a guide to adding a capability.</span></div></li>
       </ol>
@@ -643,7 +644,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
     <h2>What to expect today.</h2>
     <p class="lede">Found by trying it on 11 December 2026 and fixed the same day. Every query below is now in a frozen test set, so <code>cargo test</code> and <code>sam eval</code> fail if one comes back. Details in <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md#triage">the plan</a>.</p>
     <div class="issues">
-      <div class="issue"><span class="q">how many planets are in the solar system</span><p><span class="chip okchip">Fixed</span> <b>Used to answer with the OS version.</b> A live answer now has to explain the whole sentence; one keyword is a hint, not the answer, so this goes to the web row.</p></div>
+      <div class="issue"><span class="q">how many planets are in the solar system</span><p><span class="chip okchip">Fixed</span> <b>Used to answer with the OS version.</b> A live answer now has to explain the whole sentence, so a keyword alone no longer wins. With a local model set up, <em>Ask locally</em> answers “eight” without the browser.</p></div>
       <div class="issue"><span class="q">make it quieter</span><p><span class="chip okchip">Fixed</span> <b>Used to open an unrelated file.</b> It turns the volume down now, and a file that only mentions the words of a sentence ranks under the web row.</p></div>
       <div class="issue"><span class="q">brighness 40</span><p><span class="chip okchip">Fixed</span> <b>One-letter slips in command words are forgiven</b>, and the row says “Did you mean …?”. <code>turn wifi of</code> switches Wi-Fi off.</p></div>
       <div class="issue"><span class="q">set a timer</span><p><span class="chip okchip">Fixed</span> <b>A command without its value asks for it.</b> Enter keeps your words and asks “For how long?”. <code>close</code> asks which window.</p></div>
@@ -651,7 +652,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
       <div class="issue"><span class="chip warnchip">Needle</span><p><b>A new tool menu costs about 1–2 s on battery.</b> The panel no longer freezes while it waits, but the 600 ms target is not met yet. It needs measuring on mains power.</p></div>
       <div class="issue"><span class="chip warnchip">Needle</span><p><b>No confidence score.</b> The fine-tune has no trained confidence head, so nothing can threshold the router. Needle v2 has to keep it.</p></div>
       <div class="issue"><span class="q">is my computer updated</span><p><b>Goes to the web.</b> A read-only PackageKit probe that answers from the machine itself is planned.</p></div>
-      <div class="issue"><span class="chip warnchip">Voice</span><p><b>Eager speech keeps its model loaded.</b> The service peaked at 479 MB against a 250 MB target. Lazy mode still has to be measured.</p></div>
+      <div class="issue"><span class="chip warnchip">Voice</span><p><span class="chip okchip">Fixed</span> <b>Speech no longer sits in memory.</b> The model (~225 MB) loads on the first press in about a second and unloads after two idle minutes.</p></div>
     </div>
   </div>
 </section>

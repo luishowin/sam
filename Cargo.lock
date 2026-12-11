@@ -1819,6 +1819,7 @@ dependencies = [
  "glib",
  "gtk4",
  "libadwaita",
+ "libc",
  "sam-core",
  "sam-linux",
  "sam-voice",

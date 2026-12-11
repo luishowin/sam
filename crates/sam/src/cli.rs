@@ -191,6 +191,40 @@ pub fn query(args: &[String]) -> ExitCode {
 /// `sam eval`: the frozen real-use set through everything `sam run` uses
 /// (files, apps, the router when the top row is weak), without running
 /// anything. Exits non-zero on any miss.
+/// `sam ask QUESTION`: Tier 3 from the terminal. The same model and prompt
+/// as the panel's "Ask locally" row; the server stops when this exits.
+pub fn ask(args: &[String]) -> ExitCode {
+    let question = args.join(" ");
+    if question.trim().is_empty() {
+        return usage("ask needs a question");
+    }
+    let config = Config::load();
+    let Some(answer) = crate::answer::LocalAnswer::from_config(&config) else {
+        eprintln!(
+            "sam: no local answer model. Set one with\n  sam config set answer.model ~/models/chat/MODEL.gguf\n\
+             and make sure `{}` is on PATH or set answer.server.",
+            config.answer.server
+        );
+        return ExitCode::from(NOTHING);
+    };
+    let started = std::time::Instant::now();
+    match answer.ask(question.trim()) {
+        Ok(text) => {
+            println!("{text}");
+            eprintln!(
+                "({} · {:.1} s · local model, it can be wrong)",
+                answer.model_name(),
+                started.elapsed().as_secs_f32()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("sam: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 pub fn eval(args: &[String]) -> ExitCode {
     let use_needle = !flag(args, "--no-needle");
     let world = World::new();
@@ -640,6 +674,15 @@ fn config_status() {
         "model:     {}",
         if model.is_present() { "ready" } else { "missing" }
     );
+    println!(
+        "answers:   {}",
+        match (config.answer.model_path(), config.answer.server_path()) {
+            (Some(model), Some(_)) => format!("local, {}", sam_linux::config::tilde(&model)),
+            (None, _) if config.answer.model.trim().is_empty() => "web only (answer.model unset)".into(),
+            (None, _) => format!("model not found: {}", config.answer.model),
+            (Some(_), None) => format!("server not found: {}", config.answer.server),
+        }
+    );
     if let Some(pid) = service_pid()
         && let Some((rss, peak, threads)) = service_rss(pid)
     {
@@ -678,8 +721,8 @@ fn voice_menu() {
             config.voice_mode(),
             config.voice.model
         );
-        println!("  1. Enable (eager, instant)");
-        println!("  2. Enable (lazy, low idle memory)");
+        println!("  1. Enable (eager: instant, ~225 MB always)");
+        println!("  2. Enable (lazy: ~1 s first press, unloads after 2 min idle)");
         println!("  3. Disable");
         println!("  4. Download / verify model");
         println!("  5. Status");
@@ -751,6 +794,10 @@ pub fn config(args: &[String]) -> ExitCode {
                 "voice.auto_run" => config.voice.auto_run.to_string(),
                 "voice.threads" => config.voice.threads.to_string(),
                 "voice.model" => config.voice.model.clone(),
+                "voice.idle_unload_seconds" => config.voice.idle_unload_seconds.to_string(),
+                "answer.model" => config.answer.model.clone(),
+                "answer.server" => config.answer.server.clone(),
+                "answer.idle_unload_seconds" => config.answer.idle_unload_seconds.to_string(),
                 other => return usage(&format!("unknown key {other:?}")),
             };
             println!("{value}");
@@ -785,6 +832,16 @@ pub fn config(args: &[String]) -> ExitCode {
                 "voice.threads" => match value.parse::<usize>() {
                     Ok(n) if (1..=16).contains(&n) => config.voice.threads = n,
                     _ => return usage("voice.threads must be 1–16"),
+                },
+                "voice.idle_unload_seconds" => match value.parse::<u64>() {
+                    Ok(n) => config.voice.idle_unload_seconds = n,
+                    _ => return usage("voice.idle_unload_seconds must be a whole number"),
+                },
+                "answer.model" => config.answer.model = value.clone(),
+                "answer.server" => config.answer.server = value.clone(),
+                "answer.idle_unload_seconds" => match value.parse::<u64>() {
+                    Ok(n) => config.answer.idle_unload_seconds = n,
+                    _ => return usage("answer.idle_unload_seconds must be a whole number"),
                 },
                 other => return usage(&format!("unknown key {other:?}")),
             }
