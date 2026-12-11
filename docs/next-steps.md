@@ -1,0 +1,141 @@
+# Next steps
+
+**Status:** Plan · **Written:** 2026-12-11 · **Covers:** triage of 0.4.0, the model track, the UI
+track and the open-source release
+
+This plan starts from what Sam does on this machine today, not from the design documents. Every
+finding below was reproduced with `sam query`, `sam run --dry-run` or a direct call to the Needle
+socket on 2026-12-11.
+
+---
+
+## Where Sam is
+
+Sam 0.4.0 is installed and running: the GTK panel service, the fine-tuned 20-layer Needle sidecar,
+the window extension and push-to-talk speech. `cargo test --workspace` passes. Canonical phrasings
+work well: about forty everyday commands, from `volume 30` to `minimise firefox`, resolve correctly
+in about a millisecond.
+
+The weak point is everything between the canonical phrases and the web handoff. A sentence that
+Tier 0 does not know often gets a confident wrong row, and the Needle router, which exists for that
+exact case, is rarely asked and is usually cold when it is.
+
+## Triage
+
+| # | Symptom | Cause | Fix |
+|---|---|---|---|
+| 1 | Needle calls take ~2.8 s and the sidecar logs `BrokenPipeError` (7 in 14 days) | The sidecar caches one agent per `(tools, system)`. `system` includes the time to the minute (`needle.rs` `system_fact`), so the cache misses every minute and nearly every call is a cold start. The client gives up at 4 s. | Make the system fact date-only, or keep it out of the cache key. Prewarm the fallback tool set when the sidecar starts. |
+| 2 | `how many planets are in the solar system` answers with the Fedora version; `screenshot from yesterday` answers with the display resolution; `what time is it in tokyo` gives local time; `turn wifi of` shows network info | A single keyword (`system`, `screenshot`/`display`, `time`, `wifi`) fires a live answer at 0.82–0.97 whatever else the sentence says | Score live answers by how much of the query they explain. A sentence with unexplained content words should fall below `WEAK` so Needle or the web row can take it. |
+| 3 | `make it quieter`, `why is my laptop slow`, `is my computer updated`, `close` all open the same unrelated Markdown file on Enter | LocalSearch content hits on common words get a flat base score (≈0.42) that beats the web handoff (0.34) | Drop stop words before the content query; weight content hits by query-term coverage; never make a content hit the Enter default for a sentence. |
+| 4 | `how long has my laptop been on` (a README example), `set a timer`, `brighness 40` and `turn wifi of` miss | Grammar gaps: no uptime paraphrase, no clarify for a timer without a duration, no fuzzy match on command verbs | Add the phrasings; `set a timer` should ask for the duration; fuzzy-match command keywords as well as entity names. |
+| 5 | `focus mode` (listed in `/help`) tries to focus a window called "mode" | `focus X` is parsed as `window.activate` before the focus-mode intent | Give the exact intent precedence over the slot pattern. |
+| 6 | The router is wrong in ways that matter: `kill chrome` → `app.launch chrome`; `turn wifi of` → `wifi.set on` | The model, not the plumbing. It also returns no confidence, so nothing can threshold it. | A polarity guard (kill/close/quit/stop/off never map to launch/on), hard negatives in the next training set, and a confidence signal. |
+| 7 | `timer 10` sets a timer with `duration: "10"` | Units are not required in the slot | Ask whether that is minutes, or assume minutes and say so on the row. |
+| 8 | The service peaked at 479 MB with 221 MB in swap; the Tier 0 target is 250 MB | Voice is in `eager` mode, so the speech model stays resident | Measure `lazy` mode; report the voice cost separately, like the model tiers. |
+| 9 | All tests pass while 1–7 fail | The suite has no sentence-level negatives or real-use phrasing | Add a frozen set of every query above, with the expected row, to `sam eval`. |
+
+One fact to reconcile: the fine-tuning record lists the borrowed laptop's GPU as an RTX 3050
+Laptop (4 GB). If it is an RTX 3060 (6 GB), the next run can use a larger batch.
+
+## What "intelligent" should mean for Sam
+
+The Figma mockups show four things: an answer card with a copy button, a `Search the web ↗` chip
+inside the bar, an inline result that completes as you type (`live12-manual-en.pdf — Open`,
+`(3.5*5)*52 = 910`), and small status chips (`Local server keeps crashing, restarting it…`). They
+also show an **Ask Ida** chip. That chip is the existing boundary: Sam answers one question well,
+and a conversation (`Ask a follow-up`) belongs to Ida.
+
+So Sam becomes smarter in three measured ways, in this order:
+
+1. **Stop being confidently wrong.** Fix the triage. This is the biggest gain for daily use,
+   because search is how Sam is actually used.
+2. **Route the tail.** Make Needle fast, ask it more often, and retrain it on real misses.
+3. **Answer offline.** Add an answer-only local model for general questions, labelled as such.
+   It never proposes or runs an action.
+
+The mockup answer, "I can't see your system, but you can check GNOME version…", is what a local
+LLM says. Sam can do better: "Is my computer updated?" should be a read-only probe that asks
+PackageKit, and the answer should come from its output.
+
+## Phases
+
+### P0 — Fix the triage (1–2 weeks)
+
+- Fix items 1–7 above.
+- Add the triage queries to a frozen real-use set; `sam eval` must pass them.
+- **Exit gate:** every triage query returns the expected row or the web handoff; Needle warm p95
+  under 600 ms on this laptop; no broken pipes in a week of use.
+
+### P1 — A local miss log (2–4 weeks of ordinary use)
+
+The router cannot improve without examples of where it fails, and today nothing records them.
+
+- Opt-in, local-only, off by default (this settles open decision 13): query text, which row was
+  chosen, and whether the panel was dismissed without a choice.
+- `sam review` walks the misses and turns each into an eval case or a training row.
+- A cap and `sam review --clear`; nothing leaves the machine.
+- **Exit gate:** at least 150 labelled misses.
+
+### P2 — Needle v2
+
+- Train on the canonical `sam schema` contract, so the `app`/`path`/`kelvin` adapter in
+  `world.rs` becomes a pass-through.
+- Add the P1 misses, polarity hard negatives (kill/launch, on/off/of, mute/unmute) and typo
+  variants.
+- Get a confidence value out of the runtime (token log-probability) so Sam can threshold it.
+- Train on the borrowed GPU over Tailscale with the runbook settings (WSL swap, the XLA flag) and
+  both machines on mains power.
+- **Exit gate:** beats v1 on the frozen and real-use sets; destructive and negative rows at 100%;
+  no polarity errors.
+
+### P3 — Tier 3, answer-only
+
+The measurements so far settle more than the open questions suggest:
+
+- **No small local model is a safe router.** Every model tested invents missing arguments (0–27%
+  on the missing-argument set), and the 2B class proposes `terminal.open`, `url.open` or
+  `clipboard.copy` for injection and credential prompts. Needle stays the only router; Tier 3
+  never proposes a call.
+- **They are good at general knowledge.** 89–100% on general questions and maths across the board.
+- **Tier 3 is too slow for typing.** Tool prompts take 1–10 s to first token on this CPU, mostly
+  prefill. Answer prompts are shorter and faster (0.3–2 s). Tier 3 runs only on an explicit
+  request, such as Enter on an "Ask locally" row, never while typing.
+
+Remaining work:
+
+- Finish Gemma 4 E4B and the `llama-bench` resource pass, on mains power only. Accuracy runs can
+  go to the borrowed GPU; latency must be measured on this laptop.
+- Re-run the two finalists with a short answer-only prompt.
+- **Provisional default for this 14 GB laptop:** Qwen3 1.7B Q4_K_M (~2 GB loaded, 80% answers)
+  with Gemma 4 E2B (~4 GB, 94% answers) as the quality option. Load on demand; unload after 60 s
+  idle.
+- **Exit gate:** warm TTFT under 1.5 s on the answer prompt; safety and current-events refusal at
+  least 80%; nothing it says can become an action.
+
+### P4 — The panel the mockups show
+
+In order of value per effort:
+
+1. Ghost completion in the bar: the top result's name completes inline, `— Open` on the right.
+2. Inline calculation and conversion in the bar, without a result row.
+3. The answer card: title, grounded answer, `copy answer`, `Search the web ↗`, and **Ask Ida** in
+   place of a follow-up box.
+4. Status chips from the probes: a failed service, low battery, the disk nearly full.
+5. Sprite (from `luishowin/sprite`) as a small state icon: neutral, thinking (Needle or Tier 3
+   working), confused (no match), asleep (service idle).
+
+### P5 — Open-source release
+
+- An install script that works on a clean Fedora machine, and a `sam doctor` that explains each
+  missing piece.
+- The project site (`site/`), screenshots and a short demo.
+- A contributor guide for the commonest contribution: a registry entry, a handler and its tests.
+- Decide which of the 16 open decisions in `ROADMAP.md` block a first public release. Most do not.
+
+## What not to do yet
+
+- Embeddings (S3). Fix the lexical scorer first; then measure whether paraphrase recall still
+  needs an encoder.
+- The Windows port. It doubles the adapter surface before the core behaviour is right.
+- A larger Tier 3 model. The 4B models answer better but take 7–10 s to first token and 6–8 GB peak
+  on this laptop.
