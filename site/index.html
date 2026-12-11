@@ -226,6 +226,7 @@ table.heat{border-collapse:separate;border-spacing:2px;width:100%;min-width:940p
 .issue p b{color:var(--text);font-weight:600}
 @media (max-width:620px){.issue{grid-template-columns:1fr}}
 .warnchip{border-color:#6b5418;color:#f6d27a;background:#1d170a}
+.okchip{border-color:#1f5a3a;color:#8fe0b0;background:#0b1a12;padding:1px 9px;font-size:.74rem;margin-right:4px}
 
 footer{margin-top:110px;border-top:1px solid #232326;padding:36px 0 56px;color:var(--text-3);font-size:.9rem}
 footer .wrap{display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
@@ -368,7 +369,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
       <tr><td class="qs"><span class="q">alarm 07:30</span></td><td>an alarm</td></tr>
       <tr><td class="qs"><span class="q">pause music</span> <span class="q">next song</span></td><td>media keys</td></tr>
     </tbody>
-    <tfoot><tr><td colspan="2">Write the unit: <code>timer 10</code> doesn't say whether it means minutes.</td></tr></tfoot>
+    <tfoot><tr><td colspan="2">A bare number is minutes: <code>timer 10</code> is ten minutes, and the row says so. Add <code>s</code> for seconds. <code>set a timer</code> asks how long.</td></tr></tfoot>
   </table>
   <table class="cheat">
     <caption><span class="cap"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg></span>Calculate &amp; convert</span></caption>
@@ -558,7 +559,7 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
     <div class="card next">
       <h3>Next up <span class="muted" style="font-weight:400;font-size:.9rem">· from <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md">docs/next-steps.md</a></span></h3>
       <ol>
-        <li><div><b>Fix the triage.</b> <span>Stop the confidently wrong rows and the Needle cold starts. This is the biggest gain for everyday search.</span></div></li>
+        <li><div><b>Fix the triage.</b> <span class="status s-done" style="margin-left:6px">Done</span> <span>Confidently wrong rows, the Needle cold starts and the router's opposite meanings, fixed on 11 December and frozen into <code>sam eval</code>. Voice memory and the latency gate on mains power remain.</span></div></li>
         <li><div><b>A local miss log.</b> <span>Opt-in and local only. It records where Sam got it wrong, so there is real data to train on.</span></div></li>
         <li><div><b>Needle v2.</b> <span>Retrain on the canonical schema with real misses and polarity hard negatives (kill ≠ launch, off ≠ on), and get a confidence score.</span></div></li>
         <li><div><b>Tier 3, answer-only.</b> <span>A local model for offline general questions that never proposes an action and loads only when asked.</span></div></li>
@@ -578,10 +579,10 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
     <div class="needle">
       <div class="card">
         <h3>Running now: fine-tuned Needle 3 <span class="status s-done" style="margin-left:auto">Live</span></h3>
-        <p>20-layer LoRA fine-tune (rank 16), trained on 360 rows covering 40 tools on a borrowed GPU over Tailscale. 63 MB on disk; the sidecar uses about 12 MB idle and 42 MB at peak.</p>
+        <p>20-layer LoRA fine-tune (rank 16), trained on 360 rows covering 40 tools on a borrowed GPU over Tailscale. 63 MB on disk. The sidecar keeps one copy loaded, about 116 MB; it used to start a worker per tool menu and peaked at 873 MB.</p>
         <div class="stat-row">
-          <div class="stat"><div class="v">0.4<small> s</small></div><div class="k">warm call, measured</div></div>
-          <div class="stat"><div class="v">2.8<small> s</small></div><div class="k">cold call; happens far too often (see rough edges)</div></div>
+          <div class="stat"><div class="v">0.3<small> s</small></div><div class="k">same tool menu as the last call (p50, on battery)</div></div>
+          <div class="stat"><div class="v">1.9<small> s</small></div><div class="k">new tool menu; was a 2.8 s cold start on most calls</div></div>
           <div class="stat"><div class="v">0</div><div class="k">false positives on the held-out set</div></div>
         </div>
       </div>
@@ -640,15 +641,17 @@ footer nav{all:unset;display:flex;flex-wrap:wrap;gap:16px}
   <div class="wrap">
     <div class="eyebrow">06 · Rough edges</div>
     <h2>What to expect today.</h2>
-    <p class="lede">Found by trying it on 11 December 2026. Commands work very well; full sentences are where it trips. Each item has a fix in <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md#triage">the plan</a>.</p>
+    <p class="lede">Found by trying it on 11 December 2026 and fixed the same day. Every query below is now in a frozen test set, so <code>cargo test</code> and <code>sam eval</code> fail if one comes back. Details in <a href="https://github.com/luishowin/sam/blob/main/docs/next-steps.md#triage">the plan</a>.</p>
     <div class="issues">
-      <div class="issue"><span class="q">how many planets are in the solar system</span><p><b>Answers with the OS version.</b> One keyword (“system”) wins over the rest of the sentence. “what time is it in tokyo” gives local time the same way.</p></div>
-      <div class="issue"><span class="q">make it quieter</span><p><b>Opens an unrelated file.</b> Content-search hits on common words outrank the web row, and Enter opens the first one.</p></div>
-      <div class="issue"><span class="q">turn wifi of</span><p><b>Shows network info</b> instead of switching Wi-Fi off. Typos in commands aren't forgiven yet; <code>wifi off</code> works.</p></div>
-      <div class="issue"><span class="q">how long has my laptop been on</span><p><b>Misses.</b> <code>uptime</code> works; this phrasing doesn't reach it yet.</p></div>
-      <div class="issue"><span class="q">focus mode</span><p><b>Tries to focus a window called “mode”.</b> Use <code>do not disturb</code> for now.</p></div>
-      <div class="issue"><span class="q">kill chrome</span><p><b>The router suggests <em>launching</em> Chrome.</b> It also maps “turn wifi of” to <em>on</em>. Opposite meanings are the next training target.</p></div>
-      <div class="issue"><span class="chip warnchip">Needle</span><p><b>The router is usually cold.</b> Its cache key includes the current minute, so most calls pay a 2.8 s start-up and some time out. This one is a small fix.</p></div>
+      <div class="issue"><span class="q">how many planets are in the solar system</span><p><span class="chip okchip">Fixed</span> <b>Used to answer with the OS version.</b> A live answer now has to explain the whole sentence; one keyword is a hint, not the answer, so this goes to the web row.</p></div>
+      <div class="issue"><span class="q">make it quieter</span><p><span class="chip okchip">Fixed</span> <b>Used to open an unrelated file.</b> It turns the volume down now, and a file that only mentions the words of a sentence ranks under the web row.</p></div>
+      <div class="issue"><span class="q">brighness 40</span><p><span class="chip okchip">Fixed</span> <b>One-letter slips in command words are forgiven</b>, and the row says “Did you mean …?”. <code>turn wifi of</code> switches Wi-Fi off.</p></div>
+      <div class="issue"><span class="q">set a timer</span><p><span class="chip okchip">Fixed</span> <b>A command without its value asks for it.</b> Enter keeps your words and asks “For how long?”. <code>close</code> asks which window.</p></div>
+      <div class="issue"><span class="q">kill chrome</span><p><span class="chip okchip">Fixed</span> <b>Closes, and asks first.</b> The router still reads it as launch, so Sam drops any proposal that opens or switches on against a closing word, and any value the request never said.</p></div>
+      <div class="issue"><span class="chip warnchip">Needle</span><p><b>A new tool menu costs about 1–2 s on battery.</b> The panel no longer freezes while it waits, but the 600 ms target is not met yet. It needs measuring on mains power.</p></div>
+      <div class="issue"><span class="chip warnchip">Needle</span><p><b>No confidence score.</b> The fine-tune has no trained confidence head, so nothing can threshold the router. Needle v2 has to keep it.</p></div>
+      <div class="issue"><span class="q">is my computer updated</span><p><b>Goes to the web.</b> A read-only PackageKit probe that answers from the machine itself is planned.</p></div>
+      <div class="issue"><span class="chip warnchip">Voice</span><p><b>Eager speech keeps its model loaded.</b> The service peaked at 479 MB against a 250 MB target. Lazy mode still has to be measured.</p></div>
     </div>
   </div>
 </section>

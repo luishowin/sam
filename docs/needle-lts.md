@@ -110,6 +110,16 @@ On this development machine, using the existing 20-layer artifact:
 These are development observations, not a p95 release measurement. The
 sidecar cold start is real and should be pre-warmed or reported honestly.
 
+**2026-12-11.** The sidecar now loads the weights once and re-primes the
+runtime (`cactus_init`) only when the tool subset changes; it used to build a
+`Cactus` agent per subset, each a worker process that reloaded the weights,
+and the minute in the system fact made every minute a new subset. On battery,
+with Chrome busy: same subset p50 0.29–0.37 s, p95 0.94–0.97 s; new subset
+p50 1.3–1.9 s, p95 2.1–2.7 s; one process at about 116 MB, where the old
+sidecar peaked at 873 MB with 550 MB in swap. The runtime does report a
+confidence, but these weights have no trained head for it (a wrong call
+scores 1.0), so the sidecar still returns `null`.
+
 ## What is still open
 
 - Retrain on the canonical `sam schema` contract, so `app_id`, `uri` and

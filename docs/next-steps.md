@@ -66,6 +66,23 @@ PackageKit, and the answer should come from its output.
 - **Exit gate:** every triage query returns the expected row or the web handoff; Needle warm p95
   under 600 ms on this laptop; no broken pipes in a week of use.
 
+**Status, 2026-12-11.** Items 1–7 and 9 are done; 8 is not started.
+
+| # | What changed |
+|---|---|
+| 1 | The system fact is date-only. The sidecar loads the weights once and re-primes only when the tool subset changes (one ~116 MB process, was up to 873 MB), warms up before it binds the socket, ignores a client that stopped waiting, and removes its socket on SIGTERM. The panel waits for the router on a worker thread and drops a reply that arrives after the text changed. |
+| 2 | Live answers and settings score by coverage: an alias must explain every word of the query but a short list of question words, or the row drops to 0.3, under the web row. Alias words match exactly or as a plural, so "screenshot" no longer matches "screen". |
+| 3 | A plain-text sentence's content matches score 0.45 × 0.7 ≈ 0.32, under the web row. Kind-and-date queries with no words ("screenshot from yesterday") count as name matches. |
+| 4 | Uptime, slowness and volume phrasings; a one-edit correction of command words (five letters or more, one candidate only), shown as "Did you mean …?"; a command missing its last value is listed and Enter asks for it ("For how long?"). |
+| 5 | Focus-mode phrasings belong to Do Not Disturb, which comes first in the grammar. |
+| 6 | `kill`, `quit` and `exit` close a window (asks first). Router proposals are dropped when they open or switch on against a closing word, or carry a number or free-text value the request never said (it proposed an alarm at 07:30 for "what time is it in tokyo"). The confidence signal waits for P2. |
+| 7 | A bare timer number is minutes, and the row says so. |
+| 9 | `registry/eval/real-use.toml` (30 cases) runs in `cargo test -p sam-linux --test real_use` without files, and in `sam eval` with files and the router. Both pass. |
+
+Exit gate: the triage queries pass. Needle on battery is p50 0.3 s and p95 0.9 s for a repeated
+tool subset, and 1.3–1.9 s for a new one, so the 600 ms gate is not met yet; measure again on mains
+power before changing anything else. Broken pipes need the week of use.
+
 ### P1 — A local miss log (2–4 weeks of ordinary use)
 
 The router cannot improve without examples of where it fails, and today nothing records them.

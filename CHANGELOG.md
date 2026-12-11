@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Needle sidecar**: loads the weights once and re-primes the runtime only when the tool subset
+  changes, instead of a worker process per subset; one process of about 116 MB (was up to
+  873 MB). It warms up before binding its socket, ignores clients that stopped waiting (the
+  `BrokenPipeError` log lines) and removes the socket on SIGTERM. Sam's system fact is date-only,
+  so the prompt no longer changes every minute.
+- **Router guards**: a proposal that opens or switches on against a closing word ("kill chrome"
+  → launch) or carries a value the request never said (an alarm at 07:30 for "what time is it in
+  tokyo") is dropped. The panel waits for the router off its main thread.
+- **Ranking**: live answers and settings must explain the whole query, or they rank under the web
+  row ("how many planets are in the solar system" no longer answers with the OS version). Content
+  matches for a typed sentence rank under the web row too.
+- **Grammar**: focus mode is Do Not Disturb; `kill`/`quit`/`exit` close a window; "make it
+  quieter", "why is my laptop slow" and more uptime phrasings; one-letter slips in command words
+  are corrected and shown ("Did you mean …?"); a command without its value asks for it on Enter
+  ("set a timer" → "For how long?"). A bare timer number is minutes, and the row says so.
+- **`sam eval`** and `registry/eval/real-use.toml`: the 0.4.0 triage queries as a frozen set, also
+  run by `cargo test -p sam-linux --test real_use`.
+- **Uptime** says "1 day", not "1 days".
+
 - **App icon**: a new pixel-letter SAM logo (`#6E7AFF` S, `#546685` AM, white tile) replaces the
   SAM SEE photo icon. It is used in the scalable and 512 px icons, `docs/design/app-icon.svg` and
   the project site.
