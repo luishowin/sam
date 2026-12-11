@@ -19,6 +19,7 @@ files=(
   "$data_dir/dbus-1/services/$app_id.service"
   "$unit_dir/$app_id.service"
   "$data_dir/icons/hicolor/512x512/apps/$app_id.png"
+  "$data_dir/icons/hicolor/scalable/apps/$app_id.svg"
   "$dict_dir/dictionary.dat"
   "$dict_dir/dictionary.idx"
   "$dict_dir/sounds.dat"
@@ -34,11 +35,32 @@ reload_bus() {
   busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null
 }
 
+# Earlier installs put their own hicolor index.theme in ~/.local. It listed
+# only app folders and hid the system's index, so GTK stopped looking in the
+# other folders there. Remove it, but only if it is exactly the one Sam wrote.
+old_index_sha=d85f9115cd5b4675b6c2519f0eb8c43b21eb3ec43cffb8fe83a5c69749822f27
+forget_old_index() {
+  local index="$data_dir/icons/hicolor/index.theme"
+  if [[ -f "$index" ]] && sha256sum "$index" | grep -q "^$old_index_sha "; then
+    rm -f "$index"
+  fi
+}
+
+# GNOME reads a stale cache (that once hid a new icon), so rebuild it.
+# --ignore-theme-index: the theme's index is the system's, not one here.
+refresh_icon_cache() {
+  local dir="$data_dir/icons/hicolor"
+  [[ -d "$dir" ]] || return 0
+  gtk-update-icon-cache --quiet --force --ignore-theme-index "$dir" || true
+}
+
 if [[ "${1:-}" == "--uninstall" ]]; then
   if [[ -x "$bin_dir/sam" ]]; then
     "$bin_dir/sam" setup --undo || true
   fi
   rm -f "${files[@]}"
+  forget_old_index
+  refresh_icon_cache
   systemctl --user daemon-reload
   reload_bus
   echo "removed SAM from ~/.local"
@@ -62,11 +84,8 @@ install -Dm644 "data/icons/hicolor/scalable/apps/$app_id.svg" \
 install -d "$dict_dir"
 install -m644 data/dictionary/*.dat data/dictionary/*.idx "$dict_dir/"
 install -m644 data/dictionary/LICENSE.* "$dict_dir/"
-# Without an index, gtk-update-icon-cache refuses and GNOME keeps reading
-# the stale cache (which hid the new icon); then rebuild the cache.
-install -Dm644 data/icons/hicolor/index.theme "$data_dir/icons/hicolor/index.theme"
-rm -f "$data_dir/icons/hicolor/icon-theme.cache"
-gtk-update-icon-cache -f "$data_dir/icons/hicolor" >/dev/null
+forget_old_index
+refresh_icon_cache
 # The listening cue (§16): what `pw-play` hears on session start.
 
 reload_bus

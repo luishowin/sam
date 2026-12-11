@@ -15,6 +15,10 @@
 - The "Ask locally" row has its own icon, a frame with two sparkles, in place of a question
   mark. Sam's own icons are compiled into the binary (`glib-compile-resources`, part of
   glib2-devel, is now needed to build).
+- **Fix**: `scripts/install-user.sh` no longer installs its own hicolor `index.theme` into
+  `~/.local/share/icons`. It listed only app folders and hid the system's index, so GTK skipped
+  other icons there. The installer removes the old file if it is unchanged, and `--uninstall`
+  now also removes Sam's scalable icon.
 - **Answers stream**: a local answer appears word by word as the model writes it, in the card
   and in `sam ask`, which also prints the load time, the first word and tokens per second. Esc
   stops an answer and the model stays loaded. A reply that ends before the server says it is
