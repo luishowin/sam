@@ -78,7 +78,7 @@ impl OrbState {
     /// Busy states run a little faster than designed; idle stays calm.
     fn speed(self) -> f64 {
         match self {
-            OrbState::Idle => 1.0,
+            OrbState::Idle => 0.85,
             _ => 1.4,
         }
     }
@@ -518,8 +518,8 @@ mod tests {
                 inner.paint(&cr, f64::from(SIZE));
             }
         }
-        // Idle ran for 39 frames of 16 ms at speed 1 before the others started.
-        assert!((inner.clocks[0].t - 39.0 * 16.0).abs() < 1e-6);
+        // Idle ran for 39 frames of 16 ms at its own speed before the others started.
+        assert!((inner.clocks[0].t - 39.0 * 16.0 * OrbState::Idle.speed()).abs() < 1e-6);
         assert!(inner.walk.len() <= WALK);
     }
 
