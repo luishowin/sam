@@ -117,7 +117,7 @@ impl World {
         let Some(call) = call else {
             return NeedleReply::No;
         };
-        if contradicts(text, &call) || !grounded(text, &call) {
+        if contradicts(text, &call) || !grounded(text, &call) || !named(text, &call) {
             return NeedleReply::No;
         }
         self.adapt_call(&call)
@@ -484,6 +484,36 @@ fn grounded(text: &str, call: &crate::needle::Call) -> bool {
     })
 }
 
+/// Actions with nothing to ground but a word for them: a proposal needs one
+/// of its words in the request. The router proposed `help.show` for "how many
+/// seconds are there in twenty-four hours?".
+fn named(text: &str, call: &crate::needle::Call) -> bool {
+    const WORDS: &[(&str, &[&str])] = &[(
+        "help.show",
+        &["help", "command", "commands", "shortcut", "shortcuts", "features", "cheat", "manual"],
+    )];
+    let Some((_, words)) = WORDS.iter().find(|(action, _)| *action == call.name) else {
+        return true;
+    };
+    let text = text.to_lowercase();
+    text.split(|c: char| !c.is_alphanumeric())
+        .any(|word| words.contains(&word))
+        || text.contains("what can you do")
+        || text.contains("what can sam do")
+}
+
+/// An information question ("how many…", "who was…"): on the Ask-locally
+/// row it goes straight to the answer model, not the action router.
+pub fn is_question(text: &str) -> bool {
+    const OPENERS: &[&str] = &[
+        "what", "what's", "whats", "who", "who's", "whom", "whose", "when", "where", "why",
+        "which", "how",
+    ];
+    text.split_whitespace()
+        .next()
+        .is_some_and(|first| OPENERS.contains(&first.to_lowercase().trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')))
+}
+
 fn text_arg(call: &crate::needle::Call, name: &str) -> Option<String> {
     call.arguments
         .get(name)
@@ -543,5 +573,24 @@ mod tests {
         assert!(grounded("open my browser", &call("app.launch", serde_json::json!({"app_id": "firefox"}))));
         assert!(grounded("timer for ten minutes", &call("timer.set", serde_json::json!({"duration": "ten minutes"}))));
         assert!(!grounded("set a timer", &call("timer.set", serde_json::json!({"duration": "5 minutes"}))));
+    }
+
+    #[test]
+    fn help_needs_to_be_asked_for() {
+        let help = call("help.show", serde_json::json!({}));
+        assert!(!named("How many seconds are there in twenty-four hours?", &help));
+        assert!(named("show me the commands", &help));
+        assert!(named("what can you do", &help));
+        assert!(named("turn wifi off", &call("wifi.set", serde_json::json!({"state": "off"}))));
+    }
+
+    #[test]
+    fn information_questions_are_recognised() {
+        assert!(is_question("How many seconds are there in twenty-four hours?"));
+        assert!(is_question("who was julius caesar"));
+        assert!(is_question("What's the capital of Peru"));
+        assert!(!is_question("make the screen dimmer"));
+        assert!(!is_question("can you turn off wifi?"));
+        assert!(!is_question("show me how"));
     }
 }

@@ -675,11 +675,14 @@ impl Panel {
             }
             match reply {
                 Ok(text) => {
+                    // Small models write LaTeX and Markdown anyway; show
+                    // them as maths and type, and copy the plain text.
+                    let reply = crate::rich::render(&text);
                     let markup = format!(
                         "{}\n\n<span size=\"small\" alpha=\"60%\">Local model, offline · it can be wrong</span>",
-                        glib::markup_escape_text(&text)
+                        reply.markup
                     );
-                    panel.show_detail_markup(&question, &markup, &text, None);
+                    panel.show_detail_markup(&question, &markup, &reply.plain, None);
                     panel.say(FOOTER_IDLE);
                 }
                 Err(error) => panel.say(&format!("Local answer: {error}")),
@@ -1031,7 +1034,12 @@ impl Panel {
             && (candidate.key.starts_with("model:")
                 || candidate.score < sam_core::engine::WEAK
                 || matches!(candidate.kind, Kind::Search | Kind::Site));
+        // An information question on the Ask-locally row is for the answer
+        // model; the action router only guesses at those.
+        let question = candidate.key == "answer:local"
+            && crate::world::is_question(&self.entry.text());
         if model_origin
+            && !question
             && !candidate.key.starts_with("model:")
             && let Some(ask) = self.world.needle_ask(&self.entry.text())
         {

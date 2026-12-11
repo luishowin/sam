@@ -5,6 +5,7 @@ mod app;
 mod cli;
 mod needle;
 mod orb;
+mod rich;
 mod panel;
 mod row;
 mod serve;

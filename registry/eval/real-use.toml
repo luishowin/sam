@@ -20,6 +20,11 @@ expect = "web"
 query = "what time is it in tokyo"
 expect = "web"
 
+# The router proposed help.show (copy the help text) for this one.
+[[case]]
+query = "How many seconds are there in twenty-four hours?"
+expect = "web"
+
 [[case]]
 query = "who won the election"
 expect = "web"

@@ -210,7 +210,7 @@ pub fn ask(args: &[String]) -> ExitCode {
     let started = std::time::Instant::now();
     match answer.ask(question.trim()) {
         Ok(text) => {
-            println!("{text}");
+            println!("{}", crate::rich::render(&text).plain);
             eprintln!(
                 "({} · {:.1} s · local model, it can be wrong)",
                 answer.model_name(),

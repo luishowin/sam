@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Questions go to the answer model**: Enter on "Ask locally" for a what/who/when/where/why/
+  which/how question skips the action router, which had proposed `help.show` (copy the help
+  text) for "How many seconds are there in twenty-four hours?". The router may propose
+  `help.show` only when the request mentions help or commands. The query is in the real-use set.
+- **Answer card formatting**: the local model's LaTeX (`$A = \pi r^2$`) shows as maths
+  (A = π r², √, fractions, sub- and superscripts) and its Markdown as bold, italic and code;
+  Copy gives the same text without the markup. Dollar amounts stay as they are. The prompt asks
+  for a formula when one helps.
 - **Thinking cube**: a small purple cube of crosses sits before the caret and shows what Sam is
   doing: a slow turn when idle, a hopping lens while the router decides, a ring of light while a
   model loads, a wandering lit path while the local model answers, a pulse while listening and a
