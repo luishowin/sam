@@ -161,6 +161,10 @@ pub fn show_remote(text: &str) -> std::process::ExitCode {
 }
 
 fn load_css() {
+    // Sam's own icons, such as the one on the "Ask locally" row.
+    if let Err(e) = gio::resources_register_include!("sam.gresource") {
+        eprintln!("sam: could not load built-in icons: {e}");
+    }
     let provider = gtk::CssProvider::new();
     provider.load_from_string(include_str!("style.css"));
     if let Some(display) = gdk::Display::default() {
@@ -169,5 +173,6 @@ fn load_css() {
             &provider,
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
+        gtk::IconTheme::for_display(&display).add_resource_path("/io/github/luishowin/Sam/icons");
     }
 }

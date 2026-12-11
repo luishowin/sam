@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <gresource prefix="/io/github/luishowin/Sam">
+    <file preprocess="xml-stripblanks">icons/sam-ask-local-symbolic.svg</file>
+  </gresource>
+</gresources>

@@ -12,6 +12,9 @@
 - **Fix**: Enter on a calculation or conversion copies the result. The panel never handled
   `clipboard.copy`, so it reported "carried out by the panel" instead. The miss log found it.
 - The idle cube turns 15% slower.
+- The "Ask locally" row has its own icon, a frame with two sparkles, in place of a question
+  mark. Sam's own icons are compiled into the binary (`glib-compile-resources`, part of
+  glib2-devel, is now needed to build).
 - **Answers stream**: a local answer appears word by word as the model writes it, in the card
   and in `sam ask`, which also prints the load time, the first word and tokens per second. Esc
   stops an answer and the model stays loaded. A reply that ends before the server says it is

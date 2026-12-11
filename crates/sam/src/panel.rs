@@ -952,7 +952,7 @@ impl Panel {
                 title: format!("Ask locally: “{question}”"),
                 subtitle: format!("Answers offline with {} · it can be wrong", answer.model_name()),
                 kind: Kind::Answer,
-                icon: "dialog-question-symbolic".into(),
+                icon: "sam-ask-local-symbolic".into(),
                 score: 0.345,
                 key: "answer:local".into(),
                 intent: Intent::new("answer.local", Source::Provider).arg("text", question),
