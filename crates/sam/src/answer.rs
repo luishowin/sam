@@ -84,6 +84,22 @@ impl LocalAnswer {
             .unwrap_or(true)
     }
 
+    /// Blocks until the model is loaded, starting the server if needed, so
+    /// the panel can tell loading from answering.
+    pub fn warm(&self) -> Result<(), String> {
+        let mut state = self.state.lock().map_err(|_| "the answer worker failed")?;
+        state.used = Instant::now();
+        let alive = state
+            .server
+            .as_mut()
+            .is_some_and(|running| matches!(running.child.try_wait(), Ok(None)));
+        if !alive {
+            state.server = None;
+            state.server = Some(self.start()?);
+        }
+        Ok(())
+    }
+
     /// Blocks: starts the server if needed, then asks. Call it off the
     /// main thread.
     pub fn ask(&self, question: &str) -> Result<String, String> {

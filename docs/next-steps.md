@@ -171,8 +171,9 @@ In order of value per effort:
 3. The answer card: title, grounded answer, `copy answer`, `Search the web ↗`, and **Ask Ida** in
    place of a follow-up box.
 4. Status chips from the probes: a failed service, low battery, the disk nearly full.
-5. Sprite (from `luishowin/sprite`) as a small state icon: neutral, thinking (Needle or Tier 3
-   working), confused (no match), asleep (service idle).
+5. A state icon in the bar. **Done, 2026-12-11:** a thinking cube ported from Thinking Orbs
+   (idle, searching for the router, working while a model loads, reasoning while Tier 3
+   answers, recording, waiting for a confirmation). Sprite stays the site's mascot.
 
 ### P5 — Open-source release
 

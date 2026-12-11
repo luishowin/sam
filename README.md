@@ -671,7 +671,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Sam's own code and documentation are MIT-licensed. Dependencies and third-party
 components keep their own licences. `essential-os` and `ida` are separately
-MIT-licensed projects.
+MIT-licensed projects. The thinking cube in the search bar is ported from
+[Thinking Orbs](https://github.com/yogesharc/thinking-orbs) by Yogesh (MIT); its
+notice is in `crates/sam/src/orb.rs`.
 
 ## Related
 

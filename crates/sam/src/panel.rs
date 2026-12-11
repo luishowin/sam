@@ -26,6 +26,7 @@ use sam_linux::executor::Executor;
 use sam_linux::log;
 use sam_voice::{Event as VoiceEvent, VoiceConfig, VoiceEngine};
 
+use crate::orb::{Orb, OrbState};
 use crate::row::Row;
 use crate::surface::{Shape, Surface};
 use crate::trace::trace;
@@ -45,7 +46,7 @@ const FILE_DELAY: Duration = Duration::from_millis(80);
 const DEFINITION_DELAY: Duration = Duration::from_millis(250);
 const MIC_MARK: i32 = 16;
 
-const PLACEHOLDER: &str = "Search files, apps, settings or system";
+const PLACEHOLDER: &str = "Search files, apps, settings or ask a question";
 const FOOTER_IDLE: &str = "↑↓ choose · ↵ open · hold tab to speak · esc close";
 
 /// Actions that start something and may run before the panel hides.
@@ -87,6 +88,8 @@ pub struct Panel {
     definition_cache: RefCell<HashMap<String, Option<Candidate>>>,
     /// Tier 3, when a local answer model is configured.
     answer: Option<crate::answer::LocalAnswer>,
+    /// The thinking cube before the caret: what Sam is doing.
+    orb: Orb,
     voice: RefCell<Option<VoiceEngine>>,
     voice_model: PathBuf,
     voice_mode: String,
@@ -135,6 +138,8 @@ impl Panel {
             .spacing(8)
             .css_classes(["sam-search"])
             .build();
+        let orb = Orb::new();
+        search.append(orb.widget());
         search.append(&entry);
         search.append(&mic);
 
@@ -310,6 +315,7 @@ impl Panel {
             definition: RefCell::new(None),
             definition_cache: RefCell::new(HashMap::new()),
             answer: crate::answer::LocalAnswer::from_config(&config),
+            orb,
             voice: RefCell::new(voice),
             voice_model,
             voice_mode,
@@ -489,6 +495,7 @@ impl Panel {
         self.definition.replace(None);
         self.rows.borrow_mut().clear();
         self.pending.borrow_mut().take();
+        self.settle_orb();
         self.clear_rows();
         self.card.set_visible(false);
         self.timer_card.set_visible(false);
@@ -637,18 +644,32 @@ impl Panel {
         }
         let generation = self.generation.get();
         self.asking.set(true);
-        self.say(if answer.is_loaded() {
-            "Thinking locally…"
-        } else {
-            "Loading the local model — a few seconds the first time…"
-        });
         let panel = self.clone();
         let asked = question.clone();
         glib::spawn_future_local(async move {
+            if !answer.is_loaded() {
+                panel.orb.set_state(OrbState::Working);
+                panel.say("Loading the local model — a few seconds the first time…");
+                let warming = answer.clone();
+                let warmed = gio::spawn_blocking(move || warming.warm())
+                    .await
+                    .unwrap_or_else(|_| Err("the answer worker failed".into()));
+                if let Err(error) = warmed {
+                    panel.asking.set(false);
+                    panel.settle_orb();
+                    panel.say(&format!("Local answer: {error}"));
+                    return;
+                }
+            }
+            panel.orb.set_state(OrbState::Reasoning);
+            if panel.generation.get() == generation {
+                panel.say("Thinking locally…");
+            }
             let reply = gio::spawn_blocking(move || answer.ask(&asked))
                 .await
                 .unwrap_or_else(|_| Err("the answer worker failed".into()));
             panel.asking.set(false);
+            panel.settle_orb();
             if panel.generation.get() != generation || !panel.window.is_visible() {
                 return;
             }
@@ -810,6 +831,7 @@ impl Panel {
         let generation = self.generation.get().wrapping_add(1);
         self.generation.set(generation);
         self.pending.borrow_mut().take();
+        self.settle_orb();
         if let Some(source) = self.definition_source.borrow_mut().take() {
             source.remove();
         }
@@ -1018,10 +1040,12 @@ impl Panel {
             let panel = self.clone();
             let generation = self.generation.get();
             self.asking.set(true);
+            self.orb.set_state(OrbState::Searching);
             self.say("Asking the local router…");
             glib::spawn_future_local(async move {
                 let sent = gio::spawn_blocking(move || ask.send()).await;
                 panel.asking.set(false);
+                panel.settle_orb();
                 if panel.generation.get() != generation || !panel.window.is_visible() {
                     return;
                 }
@@ -1082,6 +1106,7 @@ impl Panel {
                     index
                 };
                 self.pending.replace(Some((pending_index, pending)));
+                self.settle_orb();
                 self.footer
                     .set_label("Press ↵ again to confirm · esc cancels");
                 if let Some(row) = self.list.row_at_index(pending_index as i32) {
@@ -1216,6 +1241,21 @@ impl Panel {
         self.footer.set_label(line);
     }
 
+    /// The orb's resting state for what is true now. A model call in flight
+    /// owns the orb until it returns.
+    fn settle_orb(&self) {
+        let state = if self.listening.get() {
+            OrbState::Recording
+        } else if self.pending.borrow().is_some() {
+            OrbState::Waiting
+        } else if self.asking.get() {
+            return;
+        } else {
+            OrbState::Idle
+        };
+        self.orb.set_state(state);
+    }
+
     // ---- keyboard ----------------------------------------------------------
 
     fn key(self: &Rc<Self>, key: gdk::Key) -> glib::Propagation {
@@ -1325,6 +1365,7 @@ impl Panel {
             match spawn_voice(self.voice_threads, Some(self.voice_model.clone())) {
                 Some(engine) => {
                     *self.voice.borrow_mut() = Some(engine);
+                    self.orb.set_state(OrbState::Working);
                     self.footer
                         .set_label("Loading the speech model — keep holding");
                 }
@@ -1337,6 +1378,7 @@ impl Panel {
         }
         if !self.voice_ready.get() {
             self.pending_start.set(true);
+            self.orb.set_state(OrbState::Working);
             self.footer
                 .set_label("Loading the speech model — keep holding");
             return;
@@ -1350,6 +1392,7 @@ impl Panel {
             Ok(()) => {
                 self.voice_cancelled.set(false);
                 self.listening.set(true);
+                self.settle_orb();
                 self.mic.add_css_class("listening");
                 self.footer.set_label("Listening… release to stop");
                 trace!("listen started");
@@ -1361,8 +1404,11 @@ impl Panel {
     fn stop_listen(&self) {
         self.pending_start.set(false);
         if !self.listening.replace(false) {
+            self.settle_orb();
             return;
         }
+        // Transcribing the last of it until the final text arrives.
+        self.orb.set_state(OrbState::Working);
         if let Some(voice) = self.voice.borrow().as_ref()
             && let Err(e) = voice.stop()
         {
@@ -1377,7 +1423,9 @@ impl Panel {
     fn cancel_listen(&self) {
         self.voice_cancelled.set(true);
         self.pending_start.set(false);
-        if !self.listening.replace(false) {
+        let was_listening = self.listening.replace(false);
+        self.settle_orb();
+        if !was_listening {
             return;
         }
         if let Some(voice) = self.voice.borrow().as_ref() {
@@ -1444,6 +1492,7 @@ impl Panel {
                 }
                 VoiceEvent::Listening => {
                     self.listening.set(true);
+                    self.settle_orb();
                     self.mic.add_css_class("listening");
                     self.footer.set_label("Listening… release to stop");
                 }
@@ -1458,6 +1507,7 @@ impl Panel {
                 VoiceEvent::Final(text) => {
                     let cancelled = self.voice_cancelled.replace(false);
                     self.listening.set(false);
+                    self.settle_orb();
                     self.mic.remove_css_class("listening");
                     if cancelled {
                         self.footer.set_label(FOOTER_IDLE);
@@ -1481,6 +1531,7 @@ impl Panel {
                     self.voice_ready.set(false);
                     self.pending_start.set(false);
                     self.listening.set(false);
+                    self.settle_orb();
                     self.mic.remove_css_class("listening");
                     self.footer.set_label(&format!("Speech: {text}"));
                 }

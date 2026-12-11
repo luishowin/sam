@@ -4,6 +4,7 @@ mod answer;
 mod app;
 mod cli;
 mod needle;
+mod orb;
 mod panel;
 mod row;
 mod serve;

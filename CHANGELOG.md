@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Thinking cube**: a small purple cube of crosses sits before the caret and shows what Sam is
+  doing: a slow turn when idle, a hopping lens while the router decides, a ring of light while a
+  model loads, a wandering lit path while the local model answers, a pulse while listening and a
+  circling comet while a confirmation waits. Ported from Thinking Orbs (MIT). It draws only while
+  the panel is shown, at 20 fps when idle, and holds still when animations are off.
+- The bar's prompt is "Search files, apps, settings or ask a question".
+
 - **Ask locally (Tier 3, first cut)**: with `answer.model` set to a GGUF chat model, an "Ask
   locally" row sits just above the web row. If the router has no action for the text, a
   llama.cpp server starts on demand, answers in the card (labelled as a local model that can be
